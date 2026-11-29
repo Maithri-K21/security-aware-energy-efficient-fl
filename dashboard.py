@@ -22,6 +22,23 @@ PROJECT_DIR = Path(__file__).resolve().parent
 WEEK3_RESULTS_DIR = PROJECT_DIR / "week3_energy_comparison"
 RESULTS_DIR = PROJECT_DIR / "week4_results"
 TEST_FILE = PROJECT_DIR / "data" / "independent_test.csv"
+MQTT_EVENT_LOG = PROJECT_DIR / "mqtt_security_events.jsonl"
+def load_mqtt_security_events():
+    """Read recent security decisions received through MQTT."""
+    if not MQTT_EVENT_LOG.exists():
+        return []
+
+    events = []
+
+    try:
+        with MQTT_EVENT_LOG.open("r", encoding="utf-8") as file:
+            for line in file:
+                if line.strip():
+                    events.append(json.loads(line))
+    except (OSError, json.JSONDecodeError):
+        return []
+
+    return events[-50:]
 CHART_COLORS = ["#45d9e8", "#4f83ff", "#8a78ff", "#39d6b1"]
 
 st.set_page_config(
@@ -2012,6 +2029,40 @@ elif section == "IoT Client Network":
         st.warning(participation_error)
 
 elif section == "Threat Detection":
+    st.markdown(
+        '<div class="section-heading">Live MQTT Device Security</div>',
+        unsafe_allow_html=True,
+    )
+
+    mqtt_events = load_mqtt_security_events()
+
+    if mqtt_events:
+        st.caption("Actual security decisions received from Node-RED virtual devices.")
+
+        mqtt_columns = st.columns(3)
+        mqtt_columns[0].metric("MQTT Events", len(mqtt_events))
+        mqtt_columns[1].metric(
+            "Blocked",
+            sum(event["status"] == "blocked" for event in mqtt_events),
+        )
+        mqtt_columns[2].metric(
+            "Allowed",
+            sum(event["status"] == "allowed" for event in mqtt_events),
+        )
+
+        mqtt_table = pd.DataFrame(mqtt_events)
+        st.dataframe(
+            mqtt_table,
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info(
+            "No MQTT security events recorded yet. "
+            "Send traffic from a Node-RED virtual device."
+        )
+
+    st.divider()
     st.markdown(
         '<div class="section-heading">Request security demo on supplied records</div>',
         unsafe_allow_html=True,
