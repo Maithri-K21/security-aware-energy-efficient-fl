@@ -354,115 +354,6 @@ st.markdown(
         margin: 12px 0 18px;
     }
 
-    .fl-journey-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 14px;
-        margin: 14px 0 18px;
-    }
-
-    .fl-stage {
-        position: relative;
-        min-width: 0;
-        border: 1px solid rgba(69, 217, 232, 0.18);
-        border-radius: 16px;
-        padding: 18px;
-        background:
-            linear-gradient(145deg, rgba(17, 31, 49, 0.94), rgba(11, 19, 32, 0.96));
-        box-shadow: inset 0 1px rgba(255, 255, 255, 0.025);
-        animation: fl-stage-enter 420ms ease-out both;
-        animation-delay: calc(var(--stage-index) * 65ms);
-        transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-    }
-
-    .fl-stage:hover {
-        transform: translateY(-3px);
-        border-color: rgba(69, 217, 232, 0.48);
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24), 0 0 18px rgba(69, 217, 232, 0.08);
-    }
-
-    .fl-stage-heading {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 12px;
-    }
-
-    .fl-stage-number {
-        display: inline-flex;
-        flex: 0 0 36px;
-        width: 36px;
-        height: 36px;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid rgba(69, 217, 232, 0.42);
-        border-radius: 50%;
-        color: #a7f4ff;
-        background: rgba(25, 82, 105, 0.36);
-        font-weight: 750;
-    }
-
-    .fl-stage-title {
-        color: var(--text);
-        font-size: 1.02rem;
-        font-weight: 700;
-    }
-
-    .fl-stage-badge {
-        display: inline-block;
-        margin: 0 0 12px;
-        border-radius: 999px;
-        padding: 4px 9px;
-        color: #9deff7;
-        background: rgba(41, 126, 151, 0.17);
-        font-size: 0.67rem;
-        font-weight: 700;
-        letter-spacing: 0.055em;
-        text-transform: uppercase;
-    }
-
-    .fl-stage-badge.explanation {
-        color: #c1b6ff;
-        background: rgba(122, 102, 207, 0.16);
-    }
-
-    .fl-stage-copy {
-        color: #c0cedb;
-        font-size: 0.86rem;
-        line-height: 1.55;
-        margin: 0 0 10px;
-    }
-
-    .fl-stage-copy strong {
-        color: #e8f0f7;
-        font-weight: 650;
-    }
-
-    .fl-stage-detail {
-        border-left: 2px solid rgba(69, 217, 232, 0.5);
-        margin-top: 12px;
-        padding: 8px 0 8px 11px;
-        color: #a8dce4;
-        font-size: 0.82rem;
-        line-height: 1.5;
-        overflow-wrap: anywhere;
-    }
-
-    @keyframes fl-stage-enter {
-        from { opacity: 0; transform: translateY(8px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .fl-stage {
-            animation: none;
-            transition: none;
-        }
-        .fl-stage:hover {
-            transform: none;
-        }
-    }
-
     @media (max-width: 720px) {
         [data-testid="stMetric"] {
             padding: 12px;
@@ -558,6 +449,39 @@ def experiment_row(frame, experiment):
         return None
     rows = frame.loc[frame["Experiment"] == experiment]
     return None if rows.empty else rows.iloc[0]
+
+
+def mean_seed_metrics(frame, strategy):
+    metric_fields = ["Accuracy", "Precision", "DDoS_Recall", "F1_Score"]
+    required_fields = {"Seed", "Strategy", *metric_fields}
+    if frame is None or not required_fields.issubset(frame.columns):
+        return None
+
+    strategy_rows = frame.loc[
+        frame["Strategy"].eq(strategy),
+        ["Seed"] + metric_fields,
+    ].copy()
+    strategy_rows["Seed"] = pd.to_numeric(
+        strategy_rows["Seed"], errors="coerce"
+    )
+    for field in metric_fields:
+        strategy_rows[field] = pd.to_numeric(
+            strategy_rows[field], errors="coerce"
+        )
+    strategy_rows = strategy_rows.dropna(
+        subset=["Seed"] + metric_fields
+    )
+    seed_means = strategy_rows.groupby("Seed")[metric_fields].mean()
+    if len(seed_means) != 5:
+        return None
+
+    means = seed_means.mean()
+    return {
+        "Accuracy": float(means["Accuracy"]),
+        "Precision": float(means["Precision"]),
+        "Recall": float(means["DDoS_Recall"]),
+        "F1_Score": float(means["F1_Score"]),
+    }
 
 
 def render_chart(figure, fallback_data, chart_type="bar"):
@@ -1516,10 +1440,14 @@ def render_request_security_gateway(
 results_path = RESULTS_DIR / "experiment_results.csv"
 participation_path = WEEK3_RESULTS_DIR / "participation.csv"
 round_metrics_path = WEEK3_RESULTS_DIR / "round_metrics.csv"
+multi_seed_results_path = PROJECT_DIR / "multi_seed_results.csv"
 
 results, results_error = load_saved_csv(results_path)
 participation, participation_error = load_saved_csv(participation_path)
 round_metrics, round_metrics_error = load_saved_csv(round_metrics_path)
+multi_seed_results, multi_seed_results_error = load_saved_csv(
+    multi_seed_results_path
+)
 
 participation_ready = participation is not None
 if participation_ready:
@@ -1542,6 +1470,13 @@ energy_data_available = (
 )
 standard = experiment_row(results, "Standard FedAvg")
 energy_aware = experiment_row(results, "Energy-aware FedAvg")
+seed_performance = {
+    strategy: mean_seed_metrics(multi_seed_results, strategy)
+    for strategy in ("Standard FedAvg", "Energy-aware FedAvg")
+}
+use_seed_performance = all(
+    metrics is not None for metrics in seed_performance.values()
+)
 
 st.sidebar.markdown(
     """
@@ -1562,11 +1497,9 @@ section = st.sidebar.radio(
     "Workspace",
     [
         "Overview",
-        "Federated Learning",
+        "Federated Learning + Energy Analysis",
         "IoT Client Network",
         "Threat Detection",
-        "Performance Analysis",
-        "Energy Analysis",
     ],
     label_visibility="collapsed",
 )
@@ -1646,254 +1579,387 @@ if section == "Overview":
     else:
         st.warning(results_error)
 
-elif section == "Federated Learning":
-    st.markdown('<div class="section-heading">Federated Learning Journey</div>', unsafe_allow_html=True)
+elif section == "Federated Learning + Energy Analysis":
     st.markdown(
-        '<div class="section-subtitle">Saved results and concise stage notes for one round.</div>',
+        '<div class="section-heading">Federated learning + energy comparison</div>',
         unsafe_allow_html=True,
     )
-    st.info("Historical results only; this view does not run training.")
+    st.markdown(
+        '<div class="section-subtitle">Compare detection performance, simulated client selection, and simulated energy across the two federated strategies.</div>',
+        unsafe_allow_html=True,
+    )
 
-    strategy_column, round_column = st.columns(2)
-    with strategy_column:
-        journey_strategy = st.selectbox(
-            "Strategy",
-            ["Standard FedAvg", "Energy-aware FedAvg"],
-            key="fl_journey_strategy",
-        )
-    with round_column:
-        journey_round = st.selectbox(
-            "Historical round",
-            [1, 2, 3, 4, 5],
-            format_func=lambda value: f"Round {value}",
-            key="fl_journey_round",
-        )
+    accuracy_source = (
+        "mean of 5 seeds"
+        if use_seed_performance
+        else "saved single run"
+    )
+    standard_accuracy = (
+        f"{seed_performance['Standard FedAvg']['Accuracy']:.2%}"
+        if use_seed_performance
+        else metric_value(standard, "Accuracy", percent=True)
+    )
+    energy_aware_accuracy = (
+        f"{seed_performance['Energy-aware FedAvg']['Accuracy']:.2%}"
+        if use_seed_performance
+        else metric_value(energy_aware, "Accuracy", percent=True)
+    )
 
-    participation_round = pd.DataFrame()
-    participation_fields = {"Strategy", "Round", "Client", "Participated"}
-    if participation_ready and participation_fields.issubset(
-        participation.columns
+    standard_energy = (
+        pd.to_numeric(
+            standard.get("Total_Simulated_Energy_Used"),
+            errors="coerce",
+        )
+        if standard is not None
+        else None
+    )
+    energy_aware_energy = (
+        pd.to_numeric(
+            energy_aware.get("Total_Simulated_Energy_Used"),
+            errors="coerce",
+        )
+        if energy_aware is not None
+        else None
+    )
+    simulated_reduction = "—"
+    if (
+        standard_energy is not None
+        and energy_aware_energy is not None
+        and pd.notna(standard_energy)
+        and pd.notna(energy_aware_energy)
+        and float(standard_energy) > 0
     ):
-        participation_rounds = pd.to_numeric(
-            participation["Round"], errors="coerce"
+        simulated_reduction = (
+            f"{(float(standard_energy) - float(energy_aware_energy)) / float(standard_energy) * 100:.2f}%"
         )
-        participation_mask = (
-            participation["Strategy"].eq(journey_strategy)
-            & participation_rounds.eq(journey_round)
+
+    render_kpi_cards([
+        {
+            "label": f"Standard accuracy · {accuracy_source}",
+            "value": standard_accuracy,
+        },
+        {
+            "label": f"Energy-aware accuracy · {accuracy_source}",
+            "value": energy_aware_accuracy,
+        },
+        {
+            "label": "Standard simulated energy",
+            "value": metric_value(
+                standard,
+                "Total_Simulated_Energy_Used",
+            ),
+        },
+        {
+            "label": "Energy-aware simulated energy",
+            "value": metric_value(
+                energy_aware,
+                "Total_Simulated_Energy_Used",
+            ),
+        },
+        {
+            "label": "Estimated simulated reduction",
+            "value": simulated_reduction,
+        },
+    ], columns=5)
+    if not use_seed_performance:
+        seed_fallback_reason = (
+            multi_seed_results_error
+            or "the file does not contain five complete seed rows for both strategies"
         )
-        participation_round = participation.loc[participation_mask]
+        st.caption(
+            "Five-seed averages unavailable "
+            f"({seed_fallback_reason}); accuracy uses the saved single-run "
+            "experiment results."
+        )
+    render_status_banner(
+        "SIMULATED ENERGY",
+        "Energy values are simulation estimates, not physical measurements.",
+    )
+    if not results_available:
+        st.warning(results_error)
+    if not energy_data_available:
+        st.warning(
+            participation_error
+            if not participation_ready
+            else round_metrics_error
+        )
 
-    def format_client_names(client_values):
-        names = []
-        for value in client_values:
-            match = re.fullmatch(
-                r"(?:iot_)?client[_\s-]*0?([1-5])",
-                str(value).strip().lower(),
-            )
-            names.append(
-                f"Client {match.group(1)}"
-                if match
-                else str(value)
-            )
-        return ", ".join(names) if names else "None in saved records"
+    st.markdown("**Federated learning steps**")
+    steps = [
+        (
+            "Select clients",
+            "The strategy selects clients to contribute each round.",
+        ),
+        (
+            "Train locally",
+            "Each selected client trains on its local data for 3 epochs.",
+        ),
+        (
+            "Check updates",
+            "The defense checks update validity, norm, and peer direction.",
+        ),
+        (
+            "Aggregate",
+            "Accepted client models are weighted by dataset size.",
+        ),
+        (
+            "Evaluate",
+            "The final model is tested independently; saved metrics report results.",
+        ),
+    ]
+    step_columns = st.columns(5)
+    for step_column, (title, description) in zip(step_columns, steps):
+        step_column.markdown(f"**{title}**")
+        step_column.caption(description)
 
-    if participation_round.empty:
-        selection_detail = (
-            "<strong>Selected:</strong> Not available<br>"
-            "<strong>Skipped:</strong> Not available"
+    st.subheader("Simulated per-client participation")
+    participation_fields = {"Strategy", "Round", "Client", "Participated"}
+    if (
+        participation_ready
+        and participation_fields.issubset(participation.columns)
+    ):
+        strategies = ("Standard FedAvg", "Energy-aware FedAvg")
+        clients = sorted(
+            participation["Client"].dropna().unique(),
+            key=lambda value: str(value),
+        )
+        participation_rows = []
+        zero_selection_by_strategy = {strategy: [] for strategy in strategies}
+        complete_by_strategy = {strategy: True for strategy in strategies}
+
+        def format_client_names(client_values):
+            names = []
+            for value in client_values:
+                match = re.fullmatch(
+                    r"(?:iot_)?client[_\s-]*0?([1-5])",
+                    str(value).strip().lower(),
+                )
+                names.append(
+                    f"Client {match.group(1)}"
+                    if match
+                    else str(value)
+                )
+            return ", ".join(names)
+
+        for client in clients:
+            table_row = {"Client": format_client_names([client])}
+            for strategy in strategies:
+                client_rows = participation.loc[
+                    participation["Strategy"].eq(strategy)
+                    & participation["Client"].eq(client)
+                ]
+                if client_rows.empty:
+                    selected_rounds = None
+                    complete_by_strategy[strategy] = False
+                else:
+                    selected = client_rows.loc[
+                        client_rows["Participated"].eq(True)
+                    ]
+                    round_values = pd.to_numeric(
+                        selected["Round"], errors="coerce"
+                    ).dropna()
+                    selected_rounds = sorted(
+                        set(round_values.astype(int).tolist())
+                    )
+                    if (
+                        client_rows["Participated"].notna().all()
+                        and not selected_rounds
+                    ):
+                        zero_selection_by_strategy[strategy].append(
+                            format_client_names([client])
+                        )
+
+                table_row[f"{strategy} selected rounds"] = (
+                    "Not available"
+                    if selected_rounds is None
+                    else ", ".join(map(str, selected_rounds)) or "None"
+                )
+                table_row[f"{strategy} Total selections"] = (
+                    "—"
+                    if selected_rounds is None
+                    else len(selected_rounds)
+                )
+            participation_rows.append(table_row)
+
+        st.dataframe(
+            pd.DataFrame(participation_rows),
+            hide_index=True,
+            width="stretch",
+        )
+        zero_selection_summary = "; ".join(
+            "{}: {}".format(
+                strategy,
+                (
+                    ", ".join(zero_selection_by_strategy[strategy]) or "none"
+                    if complete_by_strategy[strategy]
+                    else "not available"
+                ),
+            )
+            for strategy in strategies
+        )
+        st.caption(
+            "Simulated participation · clients selected zero times: "
+            f"{zero_selection_summary}."
         )
     else:
-        selected_names = format_client_names(
-            participation_round.loc[
-                participation_round["Participated"].eq(True), "Client"
-            ]
-        )
-        skipped_names = format_client_names(
-            participation_round.loc[
-                participation_round["Participated"].eq(False), "Client"
-            ]
-        )
-        selection_detail = (
-            f"<strong>Selected:</strong> {escape(selected_names)}<br>"
-            f"<strong>Skipped:</strong> {escape(skipped_names)}"
+        st.warning(
+            participation_error
+            or "Saved simulated participation records are unavailable."
         )
 
-    evaluation_row = None
-    evaluation_fields = {
-        "Strategy",
-        "Round",
-        "Participating_Clients",
-        "Energy_Used",
-        "Accuracy",
-        "Precision",
-        "Recall",
-        "F1_Score",
-        "False_Positive_Rate",
-    }
+    st.subheader(
+        "Strategy comparison"
+        + (" · mean of 5 seeds" if use_seed_performance else " · saved results")
+    )
+    metric_fields = ["Accuracy", "Precision", "Recall", "F1_Score"]
+    strategies = ("Standard FedAvg", "Energy-aware FedAvg")
+    if use_seed_performance:
+        performance_data = pd.DataFrame([
+            {
+                "Experiment": strategy,
+                **seed_performance[strategy],
+            }
+            for strategy in strategies
+        ])
+    elif (
+        results_available
+        and "Experiment" in results.columns
+        and all(field in results.columns for field in metric_fields)
+    ):
+        completed_results = results
+        if "Status" in results.columns:
+            completed_results = results.loc[
+                results["Status"].eq("completed")
+            ]
+        performance_data = completed_results.loc[
+            completed_results["Experiment"].isin(strategies),
+            ["Experiment"] + metric_fields,
+        ].copy()
+    else:
+        performance_data = pd.DataFrame()
+
+    for field in metric_fields:
+        if field in performance_data.columns:
+            performance_data[field] = pd.to_numeric(
+                performance_data[field], errors="coerce"
+            )
+    if not performance_data.empty:
+        performance_data = performance_data.dropna(
+            subset=metric_fields,
+            how="all",
+        )
+    if not performance_data.empty:
+        performance_long = performance_data.melt(
+            id_vars="Experiment",
+            var_name="Metric",
+            value_name="Score",
+        )
+        performance_figure = (
+            px.bar(
+                performance_long,
+                x="Experiment",
+                y="Score",
+                color="Metric",
+                barmode="group",
+                color_discrete_sequence=CHART_COLORS,
+                labels={"Score": "Score (0–1)"},
+            )
+            if px is not None
+            else None
+        )
+        render_chart(
+            performance_figure,
+            performance_data.set_index("Experiment"),
+        )
+    else:
+        st.info("Saved strategy comparison metrics are unavailable.")
+
+    st.subheader("Simulated energy by round")
     if (
         round_metrics is not None
-        and evaluation_fields.issubset(round_metrics.columns)
+        and not round_metrics.empty
+        and {"Round", "Strategy", "Energy_Used"}.issubset(
+            round_metrics.columns
+        )
     ):
-        metric_rounds = pd.to_numeric(
-            round_metrics["Round"], errors="coerce"
+        energy_chart_data = round_metrics[
+            ["Round", "Strategy", "Energy_Used"]
+        ].copy()
+        energy_chart_data["Round"] = pd.to_numeric(
+            energy_chart_data["Round"], errors="coerce"
         )
-        evaluation_matches = round_metrics.loc[
-            round_metrics["Strategy"].eq(journey_strategy)
-            & metric_rounds.eq(journey_round)
-        ]
-        if not evaluation_matches.empty:
-            evaluation_row = evaluation_matches.iloc[0]
-
-    evaluation_detail = (
-        "Saved evaluation metrics are shown below."
-        if evaluation_row is not None
-        else "No saved evaluation row is available for this strategy and round."
-    )
-    code_explanation_badge = (
-        '<span class="fl-stage-badge explanation">'
-        "Implementation · details not saved</span>"
-    )
-    stages = [
-        {
-            "title": "Client Selection",
-            "badge": '<span class="fl-stage-badge">Saved participation</span>',
-            "summary": "Selected clients contribute local training for this round.",
-            "detail": selection_detail,
-        },
-        {
-            "title": "Local Training",
-            "badge": code_explanation_badge,
-            "summary": "Selected clients train locally for 3 epochs on their own data.",
-            "detail": (
-                "<strong>Saved:</strong> participation only; per-client "
-                "training progress is not recorded."
-            ),
-        },
-        {
-            "title": "Model Update Creation",
-            "badge": code_explanation_badge,
-            "summary": "The trainer computes local model updates in-process; no network upload is recorded.",
-            "detail": (
-                "<strong>Saved:</strong> update values are not recorded; "
-                "client data is not transferred over a network."
-            ),
-        },
-        {
-            "title": "Security Defense",
-            "badge": code_explanation_badge,
-            "summary": "The defense checks update validity, norm, and peer direction before aggregation.",
-            "detail": (
-                "<strong>Saved:</strong> no per-round defense decisions; "
-                "security-defense experiments are unavailable."
-            ),
-        },
-        {
-            "title": "FedAvg Aggregation & Broadcast",
-            "badge": code_explanation_badge,
-            "summary": "Non-rejected models are averaged by dataset size; the result initializes the next round.",
-            "detail": (
-                "<strong>Saved:</strong> model parameters and aggregation "
-                "weights are not recorded."
-            ),
-        },
-        {
-            "title": "Round Evaluation",
-            "badge": '<span class="fl-stage-badge">Historical saved metrics</span>',
-            "summary": "The global model is evaluated on the independent test set.",
-            "detail": escape(evaluation_detail),
-        },
-    ]
-
-    journey_html = ['<div class="fl-journey-grid">']
-    for stage_index, stage in enumerate(stages):
-        journey_html.extend([
-            f'<div class="fl-stage" style="--stage-index:{stage_index}">',
-            '<div class="fl-stage-heading">',
-            f'<span class="fl-stage-number">{stage_index + 1}</span>',
-            f'<span class="fl-stage-title">{escape(stage["title"])}</span>',
-            '</div>',
-            stage["badge"],
-            f'<p class="fl-stage-copy">{escape(stage["summary"])}</p>',
-            f'<div class="fl-stage-detail">{stage["detail"]}</div>',
-            '</div>',
-        ])
-    journey_html.append('</div>')
-    st.markdown("".join(journey_html), unsafe_allow_html=True)
-
-    if evaluation_row is not None:
-        st.subheader(
-            f"Saved evaluation · {journey_strategy} · Round {journey_round}"
+        energy_chart_data["Energy_Used"] = pd.to_numeric(
+            energy_chart_data["Energy_Used"], errors="coerce"
         )
-        evaluation_top = st.columns(4)
-        evaluation_top[0].metric(
-            "Accuracy",
-            metric_value(evaluation_row, "Accuracy", percent=True),
+        energy_chart_data = energy_chart_data.dropna(
+            subset=["Round", "Energy_Used"]
         )
-        evaluation_top[1].metric(
-            "Precision",
-            metric_value(evaluation_row, "Precision"),
+        energy_chart_data = (
+            energy_chart_data.groupby(
+                ["Round", "Strategy"], as_index=False
+            )["Energy_Used"]
+            .sum()
         )
-        evaluation_top[2].metric(
-            "Recall",
-            metric_value(evaluation_row, "Recall"),
+        energy_chart_wide = energy_chart_data.pivot(
+            index="Round",
+            columns="Strategy",
+            values="Energy_Used",
         )
-        evaluation_top[3].metric(
-            "F1-score",
-            metric_value(evaluation_row, "F1_Score"),
+        energy_round_figure = (
+            px.line(
+                energy_chart_data,
+                x="Round",
+                y="Energy_Used",
+                color="Strategy",
+                markers=True,
+                color_discrete_sequence=CHART_COLORS,
+                labels={
+                    "Round": "Round",
+                    "Energy_Used": "Simulated energy",
+                },
+            )
+            if px is not None
+            else None
         )
-        evaluation_bottom = st.columns(3)
-        evaluation_bottom[0].metric(
-            "False-positive rate",
-            metric_value(evaluation_row, "False_Positive_Rate", percent=True),
-        )
-        participating_count = evaluation_row["Participating_Clients"]
-        evaluation_bottom[1].metric(
-            "Participating clients",
-            (
-                str(int(participating_count))
-                if pd.notna(participating_count)
-                else "Not available"
-            ),
-        )
-        evaluation_bottom[2].metric(
-            "Simulated energy used",
-            metric_value(evaluation_row, "Energy_Used"),
+        render_chart(
+            energy_round_figure,
+            energy_chart_wide,
+            chart_type="line",
         )
     else:
-        st.info(
-            round_metrics_error
-            or "No saved evaluation metrics are available for this strategy and round."
-        )
+        st.info("Saved simulated energy-by-round data is unavailable.")
 
-    if results_available:
-        metric_columns_top = st.columns(2)
-        metric_columns_bottom = st.columns(2)
-        metric_columns_top[0].metric(
-            "Standard accuracy",
-            metric_value(standard, "Accuracy", percent=True),
-        )
-        metric_columns_top[1].metric(
-            "Energy-aware accuracy",
-            metric_value(energy_aware, "Accuracy", percent=True),
-        )
-        metric_columns_bottom[0].metric(
-            "Standard F1-score",
-            metric_value(standard, "F1_Score"),
-        )
-        metric_columns_bottom[1].metric(
-            "Energy-aware F1-score",
-            metric_value(energy_aware, "F1_Score"),
-        )
-        st.dataframe(results, hide_index=True, width="stretch")
-        if "Status" in results.columns:
-            unavailable = results[results["Status"] == "unavailable"]
-            if not unavailable.empty:
-                st.warning(
-                    "Security-defense experiment rows are unavailable in "
-                    "the saved results and are not represented as metrics."
-                )
-    else:
-        st.warning(results_error)
+    with st.expander("Raw saved results", expanded=False):
+        if results_available:
+            st.subheader("Experiment results")
+            st.dataframe(results, hide_index=True, width="stretch")
+        else:
+            st.warning(results_error)
+
+        if round_metrics is not None:
+            st.subheader("Saved round metrics (simulated energy)")
+            st.caption("Energy values in this table are simulated estimates.")
+            st.dataframe(round_metrics, hide_index=True, width="stretch")
+        else:
+            st.warning(round_metrics_error)
+
+        if participation_ready:
+            st.subheader("Saved participation (simulated)")
+            st.caption(
+                "Participation records are simulated; energy fields are "
+                "simulation estimates."
+            )
+            st.dataframe(participation, hide_index=True, width="stretch")
+        else:
+            st.warning(participation_error)
+
+    if results_available and "Status" in results.columns:
+        unavailable = results[results["Status"] == "unavailable"]
+        if not unavailable.empty:
+            st.warning(
+                "Security-defense experiment rows are unavailable in the "
+                "saved results and are not represented as metrics."
+            )
 
 elif section == "IoT Client Network":
     st.markdown(
@@ -2083,408 +2149,3 @@ elif section == "Threat Detection":
                 st.write(ddos_result["reason"])
                 st.write(repeated_results[-1]["reason"])
                 st.write(invalid_result["reason"])
-
-elif section == "Performance Analysis":
-    st.markdown('<div class="section-heading">Performance analysis</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="section-subtitle">Saved independent-test metrics.</div>',
-        unsafe_allow_html=True,
-    )
-
-    if results_available:
-        render_kpi_cards([
-            {
-                "label": "Accuracy · energy-aware",
-                "value": metric_value(
-                    energy_aware, "Accuracy", percent=True
-                ),
-            },
-            {
-                "label": "Precision · energy-aware",
-                "value": metric_value(energy_aware, "Precision"),
-            },
-            {
-                "label": "Recall · energy-aware",
-                "value": metric_value(energy_aware, "Recall"),
-            },
-            {
-                "label": "F1-score · energy-aware",
-                "value": metric_value(energy_aware, "F1_Score"),
-            },
-        ])
-
-        metric_fields = [
-            "Accuracy",
-            "Precision",
-            "Recall",
-            "F1_Score",
-        ]
-        if "Experiment" in results.columns and all(
-            field in results.columns for field in metric_fields
-        ):
-            performance_data = results[
-                results["Status"].eq("completed")
-                if "Status" in results.columns
-                else results["Experiment"].notna()
-            ][["Experiment"] + metric_fields].copy()
-            for field in metric_fields:
-                performance_data[field] = pd.to_numeric(
-                    performance_data[field],
-                    errors="coerce",
-                )
-            performance_data = performance_data.dropna(
-                subset=metric_fields,
-                how="all",
-            )
-            if not performance_data.empty:
-                st.subheader("Saved metric comparison")
-                performance_long = performance_data.melt(
-                    id_vars="Experiment",
-                    var_name="Metric",
-                    value_name="Score",
-                )
-                performance_figure = (
-                    px.bar(
-                        performance_long,
-                        x="Experiment",
-                        y="Score",
-                        color="Metric",
-                        barmode="group",
-                        color_discrete_sequence=CHART_COLORS,
-                        labels={"Score": "Score (0–1)"},
-                    )
-                    if px is not None
-                    else None
-                )
-                render_chart(
-                    performance_figure,
-                    performance_data.set_index("Experiment"),
-                )
-
-        st.subheader("Saved result table")
-        st.dataframe(results, hide_index=True, width="stretch")
-    else:
-        st.warning(results_error)
-
-elif section == "Energy Analysis":
-    st.markdown('<div class="section-heading">Energy analysis</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="section-subtitle">Energy and participation from saved simulations.</div>',
-        unsafe_allow_html=True,
-    )
-    render_status_banner(
-        "ESTIMATES",
-        "Energy values are simulation estimates, not physical measurements.",
-    )
-
-    if not energy_data_available:
-        st.warning(
-            participation_error
-            if not participation_ready
-            else round_metrics_error
-        )
-
-    if standard is not None and energy_aware is not None:
-        energy_columns = st.columns(3)
-        energy_columns[0].metric(
-            "Standard simulated energy",
-            metric_value(standard, "Total_Simulated_Energy_Used"),
-        )
-        energy_columns[1].metric(
-            "Energy-aware simulated energy",
-            metric_value(energy_aware, "Total_Simulated_Energy_Used"),
-        )
-        standard_energy = standard.get(
-            "Total_Simulated_Energy_Used"
-        )
-        aware_energy = energy_aware.get(
-            "Total_Simulated_Energy_Used"
-        )
-        if (
-            pd.notna(standard_energy)
-            and pd.notna(aware_energy)
-            and float(standard_energy) > 0
-        ):
-            savings = (
-                float(standard_energy) - float(aware_energy)
-            ) / float(standard_energy) * 100
-            energy_columns[2].metric(
-                "Estimated simulated reduction",
-                f"{savings:.2f}%",
-                help=(
-                    "A simulation estimate based on configured costs, "
-                    "not physical energy measurements."
-                ),
-            )
-        else:
-            energy_columns[2].metric(
-                "Estimated simulated reduction",
-                "—",
-            )
-    else:
-        st.info("Saved simulated energy KPIs are not available.")
-
-    round_energy_tab, client_energy_tab, graph_tab = st.tabs(
-        ["Energy by round", "Client energy", "CSV-backed charts"]
-    )
-    with round_energy_tab:
-        if (
-            round_metrics is not None
-            and not round_metrics.empty
-            and {"Round", "Strategy", "Energy_Used"}.issubset(
-                round_metrics.columns
-            )
-        ):
-            energy_by_round = round_metrics.pivot(
-                index="Round",
-                columns="Strategy",
-                values="Energy_Used",
-            )
-            st.subheader("Simulated energy consumption")
-            st.dataframe(energy_by_round, width="stretch")
-        else:
-            st.info("No saved energy-by-round data is available.")
-
-    with client_energy_tab:
-        if (
-            participation_ready
-            and not participation.empty
-            and {"Client", "Strategy", "Energy_Used"}.issubset(
-                participation.columns
-            )
-        ):
-            st.subheader("Energy used per client")
-            energy_by_client = (
-                participation.groupby(["Client", "Strategy"])["Energy_Used"]
-                .sum()
-                .unstack("Strategy")
-                .fillna(0)
-            )
-            st.dataframe(energy_by_client, width="stretch")
-        else:
-            st.info("No saved per-client energy-use data is available.")
-
-        if (
-            participation_ready
-            and not participation.empty
-            and {"Round", "Strategy", "Client", "Energy_Remaining"}.issubset(
-                participation.columns
-            )
-        ):
-            st.subheader("Remaining client energy after the last round")
-            final_energy = (
-                participation.sort_values("Round")
-                .groupby(["Strategy", "Client"], as_index=False)
-                .tail(1)
-                .pivot(
-                    index="Client",
-                    columns="Strategy",
-                    values="Energy_Remaining",
-                )
-            )
-            st.dataframe(final_energy, width="stretch")
-        else:
-            st.info("No saved final client-energy data is available.")
-
-    with graph_tab:
-        chart_left, chart_right = st.columns(2)
-        with chart_left:
-            st.subheader("Simulated energy by round")
-            if (
-                round_metrics is not None
-                and not round_metrics.empty
-                and {"Round", "Strategy", "Energy_Used"}.issubset(
-                    round_metrics.columns
-                )
-            ):
-                energy_chart_data = round_metrics[
-                    ["Round", "Strategy", "Energy_Used"]
-                ].copy()
-                energy_chart_data["Round"] = pd.to_numeric(
-                    energy_chart_data["Round"], errors="coerce"
-                )
-                energy_chart_data["Energy_Used"] = pd.to_numeric(
-                    energy_chart_data["Energy_Used"], errors="coerce"
-                )
-                energy_chart_data = energy_chart_data.dropna(
-                    subset=["Round", "Energy_Used"]
-                )
-                energy_chart_data = (
-                    energy_chart_data.groupby(
-                        ["Round", "Strategy"], as_index=False
-                    )["Energy_Used"]
-                    .sum()
-                )
-                energy_chart_wide = energy_chart_data.pivot(
-                    index="Round",
-                    columns="Strategy",
-                    values="Energy_Used",
-                )
-                energy_round_figure = (
-                    px.line(
-                        energy_chart_data,
-                        x="Round",
-                        y="Energy_Used",
-                        color="Strategy",
-                        markers=True,
-                        color_discrete_sequence=CHART_COLORS,
-                        labels={
-                            "Round": "Round",
-                            "Energy_Used": "Simulated energy",
-                        },
-                    )
-                    if px is not None
-                    else None
-                )
-                render_chart(
-                    energy_round_figure,
-                    energy_chart_wide,
-                    chart_type="line",
-                )
-            else:
-                st.info("No saved energy-by-round data is available.")
-
-        with chart_right:
-            st.subheader("Simulated energy by client")
-            if (
-                participation_ready
-                and not participation.empty
-                and {"Client", "Strategy", "Energy_Used"}.issubset(
-                    participation.columns
-                )
-            ):
-                energy_client_data = participation[
-                    ["Client", "Strategy", "Energy_Used"]
-                ].copy()
-                energy_client_data["Energy_Used"] = pd.to_numeric(
-                    energy_client_data["Energy_Used"], errors="coerce"
-                )
-                energy_client_data = (
-                    energy_client_data.dropna(subset=["Energy_Used"])
-                    .groupby(["Client", "Strategy"], as_index=False)[
-                        "Energy_Used"
-                    ]
-                    .sum()
-                )
-                energy_client_wide = energy_client_data.pivot(
-                    index="Client",
-                    columns="Strategy",
-                    values="Energy_Used",
-                ).fillna(0)
-                energy_client_figure = (
-                    px.bar(
-                        energy_client_data,
-                        x="Client",
-                        y="Energy_Used",
-                        color="Strategy",
-                        barmode="group",
-                        color_discrete_sequence=CHART_COLORS,
-                        labels={"Energy_Used": "Simulated energy"},
-                    )
-                    if px is not None
-                    else None
-                )
-                render_chart(energy_client_figure, energy_client_wide)
-            else:
-                st.info("No saved per-client energy-use data is available.")
-
-        chart_left, chart_right = st.columns(2)
-        with chart_left:
-            st.subheader("Participating clients by round")
-            if (
-                participation_ready
-                and not participation.empty
-                and {"Round", "Strategy", "Participated"}.issubset(
-                    participation.columns
-                )
-            ):
-                participation_chart_data = participation[
-                    ["Round", "Strategy", "Participated"]
-                ].copy()
-                participation_chart_data["Round"] = pd.to_numeric(
-                    participation_chart_data["Round"], errors="coerce"
-                )
-                participation_chart_data = (
-                    participation_chart_data.dropna(subset=["Round"])
-                    .groupby(["Round", "Strategy"], as_index=False)[
-                        "Participated"
-                    ]
-                    .sum()
-                )
-                participation_chart_wide = participation_chart_data.pivot(
-                    index="Round",
-                    columns="Strategy",
-                    values="Participated",
-                ).fillna(0)
-                participation_figure = (
-                    px.bar(
-                        participation_chart_data,
-                        x="Round",
-                        y="Participated",
-                        color="Strategy",
-                        barmode="group",
-                        color_discrete_sequence=CHART_COLORS,
-                        labels={"Participated": "Clients participating"},
-                    )
-                    if px is not None
-                    else None
-                )
-                render_chart(
-                    participation_figure,
-                    participation_chart_wide,
-                )
-            else:
-                st.info("No saved participation-by-round data is available.")
-
-        with chart_right:
-            st.subheader("Estimated energy saved vs Standard FedAvg")
-            if (
-                standard is not None
-                and energy_aware is not None
-                and "Total_Simulated_Energy_Used" in standard
-                and "Total_Simulated_Energy_Used" in energy_aware
-            ):
-                standard_total = pd.to_numeric(
-                    standard["Total_Simulated_Energy_Used"],
-                    errors="coerce",
-                )
-                aware_total = pd.to_numeric(
-                    energy_aware["Total_Simulated_Energy_Used"],
-                    errors="coerce",
-                )
-                if pd.notna(standard_total) and pd.notna(aware_total):
-                    savings_data = pd.DataFrame([
-                        {
-                            "Experiment": "Standard FedAvg",
-                            "Estimated energy saved": 0.0,
-                        },
-                        {
-                            "Experiment": "Energy-aware FedAvg",
-                            "Estimated energy saved": (
-                                float(standard_total) - float(aware_total)
-                            ),
-                        },
-                    ])
-                    savings_figure = (
-                        px.bar(
-                            savings_data,
-                            x="Experiment",
-                            y="Estimated energy saved",
-                            color="Experiment",
-                            color_discrete_sequence=CHART_COLORS,
-                            labels={
-                                "Estimated energy saved":
-                                    "Estimated savings (simulation units)",
-                            },
-                        )
-                        if px is not None
-                        else None
-                    )
-                    render_chart(
-                        savings_figure,
-                        savings_data.set_index("Experiment"),
-                    )
-                else:
-                    st.info("Saved total simulated energy values are unavailable.")
-            else:
-                st.info("Saved total simulated energy values are unavailable.")
