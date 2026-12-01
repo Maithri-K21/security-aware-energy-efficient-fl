@@ -700,12 +700,15 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
     )
     if participant_count is not None and participant_count.is_integer():
         participant_count = int(participant_count)
+    st.metric(
+        "Participating clients",
+        f"{participant_count} / 5" if participant_count is not None else "—",
+    )
 
     component_data = {
         "strategy": strategy,
         "round": int(round_number),
         "selected_client": int(selected_client),
-        "participant_count": participant_count,
         "clients": clients,
     }
     component_json = json.dumps(
@@ -765,8 +768,6 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
         '<circle cx="-7" cy="8.5" r="1.5" fill="#69eaff"/></g>',
         '<text class="server-title" x="424" y="297">Federated Learning</text>',
         '<text class="server-subtitle" x="424" y="320">Server · saved round</text>',
-        '<text id="svg-participant-count" class="server-count" x="424" y="340">',
-        'Participant count · Not available</text>',
     ])
     for client_number in range(1, 6):
         path = upload_paths[client_number]
@@ -793,7 +794,7 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
             f'stroke-width="1.7">{icon}</g>',
             f'<text class="client-name" x="55" y="25">Client {client_number}</text>',
             '<text class="client-state" x="55" y="44">Not available</text>',
-            '<text class="client-energy" x="14" y="82">Energy · Not available</text>',
+            '<text class="client-energy" x="14" y="82">Simulated energy · Not available</text>',
             '<circle class="energy-track" cx="188" cy="79" r="14"/>',
             '<circle class="energy-ring-fill" cx="188" cy="79" r="14" '
             'transform="rotate(-90 188 79)"/>',
@@ -827,9 +828,6 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
           text-transform: uppercase; }}
         .network-selection {{ display: block; margin-top: 4px; color: #f0f8ff;
           font-size: 15px; font-weight: 650; }}
-        .network-participant-count {{ color: #9dc5d4; font-size: 12px;
-          padding: 8px 11px; border: 1px solid rgba(77,208,235,.2);
-          border-radius: 999px; background: rgba(15,42,59,.55); }}
         .network-scroll {{ width: 100%; overflow-x: auto; overflow-y: hidden; }}
         .network-svg {{ display: block; width: 100%; height: auto;
           max-height: 740px; overflow: visible; }}
@@ -908,7 +906,6 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
       <div class="network-heading">
         <div><span class="network-eyebrow">Historical saved simulation</span>
           <strong class="network-selection" id="network-selection"></strong></div>
-        <span class="network-participant-count" id="network-participant-count"></span>
       </div>
       <div class="network-scroll">{svg_markup}</div>
       <div class="client-detail" aria-live="polite">
@@ -931,13 +928,8 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
         const nodes = [...document.querySelectorAll(".client-node")];
         const clientsById = new Map(networkData.clients.map(client =>
           [Number(client.id.replace("client", "")), client]));
-        const formatCount = value => value === null
-          ? "Not available" : Number.isInteger(value) ? String(value) : Number(value).toFixed(2);
         document.getElementById("network-selection").textContent =
           `${{networkData.strategy}} · Round ${{networkData.round}}`;
-        const countLabel = `Participant count · ${{formatCount(networkData.participant_count)}}`;
-        document.getElementById("network-participant-count").textContent = countLabel;
-        document.getElementById("svg-participant-count").textContent = countLabel;
 
         function stateLabel(client) {{
           if (client.participated === true) return "Selected · participated";
@@ -950,10 +942,9 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
           document.getElementById("client-detail-title").textContent =
             `${{client.label}} · ${{stateLabel(client)}}`;
           document.getElementById("client-detail-values").textContent =
-            `Energy before: ${{formatEnergy(client.energy_before)}}\\n` +
-            `Energy used: ${{formatEnergy(client.energy_used)}}\\n` +
-            `Energy remaining: ${{formatEnergy(client.energy_remaining)}}\\n` +
-            `Round participant count: ${{formatCount(networkData.participant_count)}}`;
+            `Simulated energy before: ${{formatEnergy(client.energy_before)}}\\n` +
+            `Simulated energy used: ${{formatEnergy(client.energy_used)}}\\n` +
+            `Simulated energy remaining: ${{formatEnergy(client.energy_remaining)}}`;
         }}
         nodes.forEach(node => {{
           const clientNumber = Number(node.dataset.client);
@@ -970,8 +961,8 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
             client ? stateLabel(client) : "Participation · Not available";
           const remaining = client ? client.energy_remaining : null;
           node.querySelector(".client-energy").textContent = remaining === null
-            ? "Energy · Not available"
-            : `Remaining · ${{Number(remaining).toFixed(2)}} units`;
+            ? "Simulated energy · Not available"
+            : `Simulated energy remaining · ${{Number(remaining).toFixed(2)}} units`;
           const ring = node.querySelector(".energy-ring-fill");
           const fraction = client ? client.energy_fraction : null;
           if (fraction !== null) {{
@@ -1014,95 +1005,12 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
         tab_index=0,
         alt="Interactive saved-results network of five simulated IoT clients",
     )
-    st.caption("Animation is illustrative; values reflect saved results.")
-
-    card_html = ['<div class="network-cards">']
-    for client_number in range(1, 6):
-        row = client_rows.get(client_number)
-        participated = None
-        if row is not None and pd.notna(row.get("Participated")):
-            value = str(row.get("Participated")).strip().lower()
-            if value in ("true", "1", "yes"):
-                participated = True
-            elif value in ("false", "0", "no"):
-                participated = False
-
-        if participated is True:
-            state_text = "Selected in saved round"
-            state_class = "selected"
-            card_class = "selected"
-        elif participated is False:
-            state_text = "Idle this round"
-            state_class = "not-selected"
-            card_class = ""
-        else:
-            state_text = "Participation · Not available"
-            state_class = "unavailable"
-            card_class = ""
-        if client_number == selected_client:
-            card_class = f"{card_class} active".strip()
-
-        energy_text = "Energy · Not available"
-        if row is not None:
-            energy = numeric_value(row.get("Energy_Remaining"))
-            if energy is not None:
-                energy_text = f"Simulated energy remaining · {energy:.1f} units"
-        icon_svg = (
-            '<svg viewBox="-12 -12 24 24" aria-hidden="true">'
-            f'{icon_shapes[client_number]}</svg>'
-        )
-        card_html.extend([
-            f'<div class="network-card {card_class}">',
-            '<div class="network-card-header">',
-            f'<span class="network-device-icon">{icon_svg}</span>',
-            '<div>',
-            f'<div class="network-client-name">Client {client_number}</div>',
-            '<div class="network-client-kind">Simulated client node</div>',
-            '</div></div>',
-            f'<div class="network-card-state {state_class}">{escape(state_text)}</div>',
-            f'<div class="network-card-detail">{escape(energy_text)}</div>',
-            '<div class="network-card-detail">Flag status · Not available</div>',
-            '</div>',
-        ])
-    card_html.append('</div>')
-    st.markdown("".join(card_html), unsafe_allow_html=True)
-    st.subheader(f"Client {selected_client} · saved details")
     selected_row = client_rows.get(selected_client)
-    detail_rows = []
-    if selected_row is not None:
-        detail_rows.extend([
-            {
-                "Field": str(field),
-                "Recorded value": (
-                    "Not available" if pd.isna(value) else str(value)
-                ),
-            }
-            for field, value in selected_row.items()
-        ])
-    if metric_row is not None:
-        recorded_participant_count = metric_row["Participating_Clients"]
-        detail_rows.append({
-            "Field": "Participating_Clients (round_metrics.csv)",
-            "Recorded value": (
-                "Not available"
-                if numeric_value(recorded_participant_count) is None
-                else str(recorded_participant_count)
-            ),
-        })
     if selected_row is None:
         st.info("No saved participation record is available for this client.")
-    if detail_rows:
-        st.dataframe(
-            pd.DataFrame(detail_rows),
-            hide_index=True,
-            width="stretch",
-        )
     st.markdown(
-        '<div class="network-note">This view represents saved simulation '
-        'records, not physically connected devices or live monitoring. '
-        'The connection animation is decorative and does not indicate live '
-        'traffic. This dashboard does not launch training runs. Client-level '
-        'suspicious/flagged status is not available in the saved data.</div>',
+        '<div class="network-note">Saved simulation data only; these are not '
+        'live devices or traffic. Animation is illustrative.</div>',
         unsafe_allow_html=True,
     )
 
@@ -1681,23 +1589,15 @@ if section == "Overview":
     st.markdown(
         """
         <div class="research-hero">
-          <div class="research-kicker">Security-aware · energy-efficient · federated</div>
           <div class="research-title">
             IoT Intrusion Detection with Federated Learning
           </div>
           <p class="research-description">
-            Research dashboard for saved Standard FedAvg and energy-aware
-            experiment results, simulated client participation, and a
-            supplied-record request-security demonstration.
+            Saved Standard FedAvg and energy-aware results, simulated client
+            participation, and a supplied-record request-security demonstration.
           </p>
         </div>
         """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown('<div class="section-heading">Research overview</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="section-subtitle">Historical experiment artifacts currently available in this workspace.</div>',
         unsafe_allow_html=True,
     )
 
@@ -1724,16 +1624,21 @@ if section == "Overview":
         {"label": "Recorded rounds", "value": round_count},
     ])
 
+    st.markdown(
+        '<div class="status-strip">'
+        '<span class="status-strip-label">FLOW</span>'
+        '<span class="status-strip-copy">Devices → MQTT → Security → Allow/Block</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
     render_status_banner(
-        "SYSTEM STATUS",
-        "Offline research dashboard · displays saved CSV/PNG artifacts only. "
-        "Energy values are simulation estimates, not device measurements. "
-        "No training runs are started from this interface.",
+        "CAVEAT",
+        "Saved results only; no live monitoring or training. "
+        "Energy values are simulation estimates, not device measurements.",
     )
 
     if results_available:
-        st.subheader("Saved experiment results")
-        st.dataframe(results, hide_index=True, width="stretch")
         unavailable = (
             results[results["Status"] == "unavailable"]
             if "Status" in results.columns
@@ -1997,13 +1902,15 @@ elif section == "Federated Learning":
         st.warning(results_error)
 
 elif section == "IoT Client Network":
-    st.markdown('<div class="section-heading">IoT client network</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="section-subtitle">Five simulated federated clients and their recorded participation.</div>',
+        '<div class="section-heading">Which clients participated in this saved round?</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="section-subtitle">Saved participation for the selected strategy and round.</div>',
         unsafe_allow_html=True,
     )
 
-    st.subheader("Saved client network")
     strategy_column, round_column = st.columns(2)
     with strategy_column:
         network_strategy = st.selectbox(
