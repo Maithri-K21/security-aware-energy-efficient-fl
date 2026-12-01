@@ -42,9 +42,12 @@ def on_message(client, userdata, message):
 
         event = {
             "device_id": device_id,
+            "fl_client_id": data.get("fl_client_id"),
             "status": result["status"],
             "prediction": result["prediction"],
             "reason": result["reason"],
+            "actual_label": data.get("dataset_label"),
+            "demo_type": data.get("demo_type"),
         }
 
         with EVENT_LOG.open("a", encoding="utf-8") as file:

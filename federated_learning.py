@@ -228,6 +228,23 @@ def prepare_data():
     )
 
 
+def create_poisoned_client_data(client_data, malicious_client, poison_rate):
+    """Copy client data and flip a deterministic share of one client's labels."""
+    if not 1 <= malicious_client <= len(client_data):
+        raise ValueError("Malicious client must refer to a loaded client.")
+    if not 0.0 <= poison_rate <= 1.0:
+        raise ValueError("Poison rate must be between 0.0 and 1.0.")
+
+    poisoned_data = [(X, y.copy()) for X, y in client_data]
+    labels = poisoned_data[malicious_client - 1][1]
+    flip_count = int(round(len(labels) * poison_rate))
+    if flip_count:
+        rng = np.random.default_rng(RANDOM_SEED + malicious_client)
+        indices = rng.choice(len(labels), size=flip_count, replace=False)
+        labels[indices] = 1 - labels[indices]
+    return poisoned_data
+
+
 ROUND_METRIC_FIELDS = [
     "Strategy",
     "Round",
@@ -238,6 +255,36 @@ ROUND_METRIC_FIELDS = [
     "Recall",
     "F1_Score",
     "False_Positive_Rate",
+]
+POISONING_ROUND_METRIC_FIELDS = [
+    "Configuration",
+    "Round",
+    "Accuracy",
+    "DDoS_Recall",
+    "Malicious_Client",
+    "Poison_Rate",
+    "Malicious_Client_Selected",
+    "Defense_Decision",
+]
+MULTI_SEED_RESULT_FIELDS = [
+    "Seed",
+    "Strategy",
+    "Accuracy",
+    "Precision",
+    "DDoS_Recall",
+    "F1_Score",
+    "Total_Participations",
+    "Total_Simulated_Energy_Used",
+    "Normal_Precision",
+    "Normal_Recall",
+    "Normal_F1_Score",
+    "DDoS_Precision",
+    "DDoS_F1_Score",
+    "Client_1_Participations",
+    "Client_2_Participations",
+    "Client_3_Participations",
+    "Client_4_Participations",
+    "Client_5_Participations",
 ]
 PARTICIPATION_FIELDS = ["Strategy"] + ENERGY_LOG_FIELDS
 COMPARISON_SUMMARY_FIELDS = [
@@ -276,18 +323,47 @@ def calculate_metrics(y_true, predictions):
     }
 
 
+def calculate_per_class_metrics(y_true, predictions):
+    """Calculate precision, recall, and F1 for Normal and DDoS separately."""
+    return {
+        "Normal_Precision": precision_score(
+            y_true, predictions, pos_label=0, zero_division=0
+        ),
+        "Normal_Recall": recall_score(
+            y_true, predictions, pos_label=0, zero_division=0
+        ),
+        "Normal_F1_Score": f1_score(
+            y_true, predictions, pos_label=0, zero_division=0
+        ),
+        "DDoS_Precision": precision_score(
+            y_true, predictions, pos_label=1, zero_division=0
+        ),
+        "DDoS_Recall": recall_score(
+            y_true, predictions, pos_label=1, zero_division=0
+        ),
+        "DDoS_F1_Score": f1_score(
+            y_true, predictions, pos_label=1, zero_division=0
+        ),
+    }
+
+
 def run_federated_experiment(
     client_data,
     X_test,
     y_test,
     energy_aware,
     track_energy,
+    defense_enabled=True,
+    configuration=None,
+    malicious_client=None,
+    poison_rate=0.0,
+    seed=RANDOM_SEED,
 ):
     """Run one policy from the same deterministic initial model."""
     first_X, first_y = client_data[0]
     global_model = SGDClassifier(
         loss="log_loss",
-        random_state=RANDOM_SEED,
+        random_state=seed,
         max_iter=1000,
         tol=1e-3,
     )
@@ -298,7 +374,7 @@ def run_federated_experiment(
         classes=np.array([0, 1]),
     )
 
-    strategy = (
+    strategy = configuration or (
         "Energy-aware FedAvg" if energy_aware else "Standard FedAvg"
     )
     energy_state = create_energy_state() if track_energy else None
@@ -313,6 +389,7 @@ def run_federated_experiment(
 
     participation_rows = []
     round_metrics = []
+    poisoning_round_metrics = []
     print(f"\nStarting {strategy}...")
 
     for round_no in range(1, ROUNDS + 1):
@@ -336,6 +413,14 @@ def run_federated_experiment(
 
         print(f"\nRound {round_no}/{ROUNDS}")
         print("  Participating clients:", selected_client_ids)
+        malicious_client_selected = (
+            malicious_client in selected_client_ids
+            if malicious_client is not None
+            else False
+        )
+        malicious_decision = (
+            "Not selected" if malicious_client is not None else "No malicious client"
+        )
 
         if not selected_client_ids:
             print("  No clients meet the energy threshold; stopping.")
@@ -356,7 +441,7 @@ def run_federated_experiment(
             X_client, y_client = client_data[client_id - 1]
             local_model = SGDClassifier(
                 loss="log_loss",
-                random_state=RANDOM_SEED + client_id,
+                random_state=seed + client_id,
             )
             local_model.coef_ = global_model.coef_.copy()
             local_model.intercept_ = global_model.intercept_.copy()
@@ -364,7 +449,7 @@ def run_federated_experiment(
             local_model.n_features_in_ = global_model.n_features_in_
 
             rng = np.random.default_rng(
-                RANDOM_SEED + round_no * 100 + client_id
+                seed + round_no * 100 + client_id
             )
             for _ in range(LOCAL_EPOCHS):
                 indices = rng.permutation(len(X_client))
@@ -416,25 +501,35 @@ def run_federated_experiment(
         clipping_limit = max(1.0, median_peer_norm * 1.5)
 
         for entry_index, entry in enumerate(round_updates):
-            result = defend_update(
-                entry["update"],
-                client_id=entry["client_id"],
-                round_number=round_no,
-                peer_updates=[
-                    peer_entry["update"].copy()
-                    for peer_index, peer_entry in enumerate(round_updates)
-                    if peer_index != entry_index
-                ],
-                reference_update=None,
-                max_norm=clipping_limit,
-                suspicious_z_score=10000.0,
-                reject_z_score=10000.0,
-            )
+            if defense_enabled:
+                result = defend_update(
+                    entry["update"],
+                    client_id=entry["client_id"],
+                    round_number=round_no,
+                    peer_updates=[
+                        peer_entry["update"].copy()
+                        for peer_index, peer_entry in enumerate(round_updates)
+                        if peer_index != entry_index
+                    ],
+                    reference_update=None,
+                    max_norm=clipping_limit,
+                    suspicious_z_score=10000.0,
+                    reject_z_score=10000.0,
+                )
+            else:
+                result = {
+                    "decision": "defense off",
+                    "reason": "Defense disabled for poisoning comparison.",
+                    "defended_update": entry["update"].copy(),
+                }
 
             print(
                 f"  Security {entry['client_id']}: "
                 f"{result['decision']} - {result['reason']}"
             )
+
+            if entry["client_number"] == malicious_client:
+                malicious_decision = result["decision"].title()
 
             if result["decision"] == "rejected":
                 continue
@@ -446,7 +541,7 @@ def run_federated_experiment(
             )
             defended_model = SGDClassifier(
                 loss="log_loss",
-                random_state=RANDOM_SEED + entry["client_number"],
+                random_state=seed + entry["client_number"],
             )
             defended_model.coef_ = defended_coefficients.copy()
             defended_model.intercept_ = defended_intercept.copy()
@@ -473,6 +568,19 @@ def run_federated_experiment(
                 **metrics,
             }
         )
+        if configuration is not None:
+            poisoning_round_metrics.append(
+                {
+                    "Configuration": configuration,
+                    "Round": round_no,
+                    "Accuracy": metrics["Accuracy"],
+                    "DDoS_Recall": metrics["Recall"],
+                    "Malicious_Client": malicious_client,
+                    "Poison_Rate": poison_rate,
+                    "Malicious_Client_Selected": malicious_client_selected,
+                    "Defense_Decision": malicious_decision,
+                }
+            )
 
         print(f"  Accuracy:  {metrics['Accuracy']:.4f}")
         print(f"  Precision: {metrics['Precision']:.4f}")
@@ -482,6 +590,10 @@ def run_federated_experiment(
 
     final_predictions = global_model.predict(X_test)
     final_metrics = calculate_metrics(y_test, final_predictions)
+    final_per_class_metrics = calculate_per_class_metrics(
+        y_test,
+        final_predictions,
+    )
 
     print(f"\nFinal {strategy} test results")
     for metric_name, metric_value in final_metrics.items():
@@ -503,7 +615,9 @@ def run_federated_experiment(
         "strategy": strategy,
         "participation_rows": participation_rows,
         "round_metrics": round_metrics,
+        "poisoning_round_metrics": poisoning_round_metrics,
         "final_metrics": final_metrics,
+        "final_per_class_metrics": final_per_class_metrics,
     }
 
 
@@ -567,6 +681,72 @@ def save_comparison_results(results, results_dir):
     print("Comparison files saved in:", results_dir)
 
 
+def save_poisoning_round_results(rows, output_path):
+    """Save one read-friendly row per poisoning experiment round."""
+    write_new_csv(output_path, POISONING_ROUND_METRIC_FIELDS, rows)
+    print("Poisoning round results saved in:", output_path)
+
+
+def build_multi_seed_result_row(seed, result):
+    """Summarize one seeded run using existing metrics and participation logs."""
+    client_counts = {
+        f"Client_{client_id}_Participations": sum(
+            row["Client"] == f"client{client_id}" and row["Participated"]
+            for row in result["participation_rows"]
+        )
+        for client_id in range(1, NUMBER_OF_CLIENTS + 1)
+    }
+    return {
+        "Seed": seed,
+        "Strategy": result["strategy"],
+        "Accuracy": result["final_metrics"]["Accuracy"],
+        "Precision": result["final_metrics"]["Precision"],
+        "DDoS_Recall": result["final_metrics"]["Recall"],
+        "F1_Score": result["final_metrics"]["F1_Score"],
+        "Total_Participations": sum(
+            row["Participated"] for row in result["participation_rows"]
+        ),
+        "Total_Simulated_Energy_Used": sum(
+            row["Energy_Used"] for row in result["participation_rows"]
+        ),
+        **result["final_per_class_metrics"],
+        **client_counts,
+    }
+
+
+def save_multi_seed_results(rows, output_path):
+    """Save seeded evaluations and print mean, spread, minimum, and maximum."""
+    write_new_csv(output_path, MULTI_SEED_RESULT_FIELDS, rows)
+    frame = pd.DataFrame(rows)
+    summary_columns = [
+        "Accuracy",
+        "Precision",
+        "DDoS_Recall",
+        "F1_Score",
+        "Total_Participations",
+        "Total_Simulated_Energy_Used",
+    ]
+    summary = frame.groupby("Strategy")[summary_columns].agg(
+        ["mean", "std", "min", "max"]
+    )
+    print("\nMulti-seed mean/std/min/max summary:")
+    print(summary.to_string())
+
+    energy_rows = frame[frame["Strategy"] == "Energy-aware FedAvg"]
+    participation_columns = [
+        f"Client_{client_id}_Participations"
+        for client_id in range(1, NUMBER_OF_CLIENTS + 1)
+    ]
+    if all(energy_rows[column].nunique() == 1 for column in participation_columns):
+        print(
+            "Energy-aware client selection was deterministic across seeds; "
+            "only stochastic training behavior varied."
+        )
+    else:
+        print("Energy-aware client participation varied across seeds.")
+    print("Multi-seed results saved in:", output_path)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Train and compare standard and energy-aware FedAvg."
@@ -581,6 +761,11 @@ def main():
         "--compare-energy",
         action="store_true",
         help="Run standard and energy-aware FedAvg with matched inputs.",
+    )
+    policy_group.add_argument(
+        "--multi-seed-evaluation",
+        action="store_true",
+        help="Run standard and energy-aware FedAvg over seeds 1 through 5.",
     )
     parser.add_argument(
         "--energy-log",
@@ -597,10 +782,44 @@ def main():
         default=PROJECT_DIR / "week3_energy_comparison",
         help="New directory for comparison CSVs.",
     )
+    parser.add_argument(
+        "--poisoning-experiment",
+        action="store_true",
+        help=(
+            "Run clean, poisoned-without-defense, and poisoned-with-defense "
+            "standard-FedAvg configurations."
+        ),
+    )
+    parser.add_argument(
+        "--malicious-client",
+        type=int,
+        default=3,
+        help="One-based client number used for the optional poisoning experiment.",
+    )
+    parser.add_argument(
+        "--poison-rate",
+        type=float,
+        default=0.30,
+        help="Share of malicious-client labels flipped during the poisoning experiment.",
+    )
+    parser.add_argument(
+        "--poisoning-results",
+        type=Path,
+        default=PROJECT_DIR / "poisoning_round_results.csv",
+        help="New CSV path for per-round poisoning experiment results.",
+    )
+    parser.add_argument(
+        "--multi-seed-results",
+        type=Path,
+        default=PROJECT_DIR / "multi_seed_results.csv",
+        help="New CSV path for multi-seed evaluation results.",
+    )
     args = parser.parse_args()
 
     energy_log_path = args.energy_log.resolve()
     results_dir = args.results_dir.resolve()
+    poisoning_results_path = args.poisoning_results.resolve()
+    multi_seed_results_path = args.multi_seed_results.resolve()
 
     if args.energy_aware and energy_log_path.exists():
         raise FileExistsError(
@@ -611,6 +830,18 @@ def main():
         raise FileExistsError(
             f"Refusing to overwrite existing results directory: {results_dir}. "
             "Choose a new path with --results-dir."
+        )
+    if args.poisoning_experiment and poisoning_results_path.exists():
+        raise FileExistsError(
+            "Refusing to overwrite existing poisoning results: "
+            f"{poisoning_results_path}. Choose a new path with "
+            "--poisoning-results."
+        )
+    if args.multi_seed_evaluation and multi_seed_results_path.exists():
+        raise FileExistsError(
+            "Refusing to overwrite existing multi-seed results: "
+            f"{multi_seed_results_path}. Choose a new path with "
+            "--multi-seed-results."
         )
 
     print("Loading client training data and independent test data...")
@@ -624,6 +855,70 @@ def main():
             f"DDoS={(y_client == 1).sum()}, "
             f"Total={len(y_client)}"
         )
+
+    if args.multi_seed_evaluation:
+        multi_seed_rows = []
+        for seed in range(1, 6):
+            for energy_aware in (False, True):
+                result = run_federated_experiment(
+                    client_data,
+                    X_test,
+                    y_test,
+                    energy_aware=energy_aware,
+                    track_energy=True,
+                    seed=seed,
+                )
+                multi_seed_rows.append(build_multi_seed_result_row(seed, result))
+        save_multi_seed_results(multi_seed_rows, multi_seed_results_path)
+        return
+
+    if args.poisoning_experiment:
+        if not 1 <= args.malicious_client <= len(client_data):
+            raise ValueError("--malicious-client must identify a loaded client.")
+        if not 0.0 <= args.poison_rate <= 1.0:
+            raise ValueError("--poison-rate must be between 0.0 and 1.0.")
+
+        poisoned_client_data = create_poisoned_client_data(
+            client_data,
+            args.malicious_client,
+            args.poison_rate,
+        )
+        experiments = [
+            (
+                "Clean (defense enabled)",
+                client_data,
+                True,
+                0.0,
+            ),
+            (
+                "Poisoned (defense off)",
+                poisoned_client_data,
+                False,
+                args.poison_rate,
+            ),
+            (
+                "Poisoned (defense enabled)",
+                poisoned_client_data,
+                True,
+                args.poison_rate,
+            ),
+        ]
+        poisoning_rows = []
+        for configuration, experiment_data, defense_enabled, poison_rate in experiments:
+            result = run_federated_experiment(
+                experiment_data,
+                X_test,
+                y_test,
+                energy_aware=False,
+                track_energy=False,
+                defense_enabled=defense_enabled,
+                configuration=configuration,
+                malicious_client=args.malicious_client,
+                poison_rate=poison_rate,
+            )
+            poisoning_rows.extend(result["poisoning_round_metrics"])
+        save_poisoning_round_results(poisoning_rows, poisoning_results_path)
+        return
 
     if args.compare_energy:
         results = [

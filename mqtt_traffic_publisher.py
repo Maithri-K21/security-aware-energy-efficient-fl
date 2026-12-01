@@ -7,7 +7,7 @@ import paho.mqtt.client as mqtt
 
 BROKER = "localhost"
 PORT = 1883
-DATA_FILE = "data/training_pool.csv"
+DATA_FILE = "data/independent_test.csv"
 LABEL_COLUMN = "Label"
 
 # Read a small, balanced set of traffic examples.
@@ -34,6 +34,7 @@ client.loop_start()
 try:
     for index, (_, row) in enumerate(examples.iterrows(), start=1):
         device_id = f"virtual_device_{index:02d}"
+        fl_client_id = f"client{((index - 1) % 5) + 1}"
 
         # Keep the dataset label separate from model features.
         actual_label = int(row[LABEL_COLUMN])
@@ -46,8 +47,10 @@ try:
 
         message = {
             "device_id": device_id,
+            "fl_client_id": fl_client_id,
             "traffic_features": features,
             "dataset_label": actual_label,
+            "demo_type": "independent_test_replay",
         }
 
         topic = f"iot/{device_id}/telemetry"

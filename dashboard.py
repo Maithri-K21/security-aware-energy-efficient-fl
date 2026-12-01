@@ -2050,6 +2050,59 @@ elif section == "Threat Detection":
             sum(event["status"] == "allowed" for event in mqtt_events),
         )
 
+                # Evaluate only MQTT events that contain a valid reference label.
+        labelled_events = [
+            event for event in mqtt_events
+            if event.get("actual_label") in (0, 1)
+            and event.get("prediction") in (0, 1)
+            and event.get("demo_type")
+            == "independent_test_replay"
+        ]
+
+        if labelled_events:
+            correct = sum(
+                event["actual_label"] == event["prediction"]
+                for event in labelled_events
+            )
+            incorrect = len(labelled_events) - correct
+            accuracy = correct / len(labelled_events)
+
+            st.markdown("**Dataset Replay Evaluation**")
+            eval_columns = st.columns(3)
+            eval_columns[0].metric("Evaluated", len(labelled_events))
+            eval_columns[1].metric("Correct", correct)
+            eval_columns[2].metric("Incorrect", incorrect)
+
+            st.metric(
+                "Replay Accuracy",
+                f"{accuracy:.2%}",
+            )
+
+            evaluation_table = pd.DataFrame([
+                {
+                    "Device": event["device_id"],
+                    "Actual": "DDoS" if event["actual_label"] == 1 else "Normal",
+                    "Predicted": "DDoS" if event["prediction"] == 1 else "Normal",
+                    "Result": (
+                        "Correct"
+                        if event["actual_label"] == event["prediction"]
+                        else "Incorrect"
+                    ),
+                }
+                for event in labelled_events
+            ])
+
+            st.dataframe(
+                evaluation_table,
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info(
+                "No labelled dataset replay events available for evaluation yet."
+            )
+
+
         mqtt_table = pd.DataFrame(mqtt_events)
         st.dataframe(
             mqtt_table,
