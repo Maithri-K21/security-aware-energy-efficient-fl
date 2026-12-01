@@ -1208,25 +1208,21 @@ def render_request_security_gateway(
           <rect x="718" y="46" width="238" height="64" rx="13"/>
           <circle cx="741" cy="78" r="7"/>
           <text class="lane-title" x="760" y="73">Allowed</text>
-          <text id="lane-count-allowed" class="lane-count" x="760" y="92">Not available</text>
         </g>
         <g class="outcome-lane blocked">
           <rect x="718" y="153" width="238" height="64" rx="13"/>
           <circle cx="741" cy="185" r="7"/>
           <text class="lane-title" x="760" y="180">Blocked</text>
-          <text id="lane-count-blocked" class="lane-count" x="760" y="199">Not available</text>
         </g>
         <g class="outcome-lane limited">
           <rect x="718" y="260" width="238" height="64" rx="13"/>
           <circle cx="741" cy="292" r="7"/>
           <text class="lane-title" x="760" y="287">Rate-limited</text>
-          <text id="lane-count-limited" class="lane-count" x="760" y="306">Not available</text>
         </g>
         <g class="outcome-lane invalid">
           <rect x="718" y="373" width="238" height="64" rx="13"/>
           <circle cx="741" cy="405" r="7"/>
           <text class="lane-title" x="760" y="400">Invalid</text>
-          <text id="lane-count-invalid" class="lane-count" x="760" y="419">Not available</text>
         </g>
         <g id="request-packets"></g>
         <text class="svg-footnote" x="490" y="502" text-anchor="middle">
@@ -1486,8 +1482,6 @@ def render_request_security_gateway(
             count.textContent = String(demoData.counts[status]);
             item.append(label, count);
             strip.appendChild(item);
-            document.getElementById(`lane-count-${{status}}`).textContent =
-              `${{label.textContent}} · ${{demoData.counts[status]}}`;
           }});
         }}
         function replay() {{
@@ -1937,15 +1931,13 @@ elif section == "IoT Client Network":
 
 elif section == "Threat Detection":
     st.markdown(
-        '<div class="section-heading">Live MQTT Device Security</div>',
+        '<div class="section-heading">Recorded MQTT security decisions</div>',
         unsafe_allow_html=True,
     )
 
     mqtt_events = load_mqtt_security_events()
 
     if mqtt_events:
-        st.caption("Actual security decisions received from Node-RED virtual devices.")
-
         mqtt_columns = st.columns(3)
         mqtt_columns[0].metric("MQTT Events", len(mqtt_events))
         mqtt_columns[1].metric(
@@ -1955,6 +1947,10 @@ elif section == "Threat Detection":
         mqtt_columns[2].metric(
             "Allowed",
             sum(event["status"] == "allowed" for event in mqtt_events),
+        )
+        st.caption(
+            "Counts cover all logged MQTT events (both demo types); replay "
+            "evaluation below covers only independent_test_replay events."
         )
 
                 # Evaluate only MQTT events that contain a valid reference label.
@@ -2009,12 +2005,28 @@ elif section == "Threat Detection":
                 "No labelled dataset replay events available for evaluation yet."
             )
 
-
-        mqtt_table = pd.DataFrame(mqtt_events)
+        recent_events = pd.DataFrame([
+            {
+                "device_id": event.get("device_id") or "—",
+                "fl_client_id": event.get("fl_client_id") or "—",
+                "demo_type": event.get("demo_type") or "legacy (unspecified)",
+                "status": event.get("status") or "—",
+                "prediction": (
+                    event["prediction"]
+                    if event.get("prediction") is not None else "—"
+                ),
+                "actual_label": (
+                    event["actual_label"]
+                    if event.get("actual_label") is not None else "—"
+                ),
+            }
+            for event in reversed(mqtt_events[-5:])
+        ])
+        st.subheader("Recent logged decisions")
         st.dataframe(
-            mqtt_table,
-            use_container_width=True,
+            recent_events,
             hide_index=True,
+            width="stretch",
         )
     else:
         st.info(
@@ -2062,52 +2074,8 @@ elif section == "Threat Detection":
                 request_counts,
             )
             st.caption(
-                "Replay of the demo run when this page opened; not live traffic "
+                "Supplied-record gateway demo; not MQTT device traffic or live "
                 "monitoring. Animation timing is illustrative."
-            )
-            first_demo, ddos_demo = st.columns(2)
-            first_demo.metric(
-                "Normal request",
-                normal_result["status"].title(),
-            )
-            ddos_demo.metric(
-                "DDoS request",
-                ddos_result["status"].title(),
-            )
-
-            allowed_repeated = sum(
-                result["status"] == "allowed"
-                for result in repeated_results
-            )
-            repeated_limited = sum(
-                result["status"] == "limited"
-                for result in repeated_results
-            )
-            st.metric(
-                "Repeated normal requests",
-                "Rate limited" if repeated_limited else "Allowed",
-            )
-            st.caption(
-                f"{allowed_repeated} allowed, {repeated_limited} limited "
-                f"across {len(repeated_results)} supplied-record requests."
-            )
-
-            count_columns = st.columns(4)
-            count_columns[0].metric(
-                "Allowed",
-                request_counts["allowed"],
-            )
-            count_columns[1].metric(
-                "Blocked",
-                request_counts["blocked"],
-            )
-            count_columns[2].metric(
-                "Limited",
-                request_counts["limited"],
-            )
-            count_columns[3].metric(
-                "Invalid",
-                request_counts["invalid"],
             )
 
             with st.expander("Request reasons"):
