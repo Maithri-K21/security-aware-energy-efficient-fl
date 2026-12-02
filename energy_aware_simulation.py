@@ -8,27 +8,27 @@ import matplotlib.pyplot as plt
 # ==========================================
 
 DEVICES = {
-    "Smoke Detector": {
+    "Client 1": {
         "initial_energy": 100,
         "training_cost": 3.0,
         "communication_cost": 1.0
     },
-    "Water-Level Monitor": {
+    "Client 2": {
         "initial_energy": 80,
         "training_cost": 2.5,
         "communication_cost": 1.0
     },
-    "Motion Detector": {
+    "Client 3": {
         "initial_energy": 65,
         "training_cost": 2.0,
         "communication_cost": 0.8
     },
-    "Smart Light": {
+    "Client 4": {
         "initial_energy": 55,
         "training_cost": 1.5,
         "communication_cost": 0.5
     },
-    "Thermostat": {
+    "Client 5": {
         "initial_energy": 40,
         "training_cost": 2.0,
         "communication_cost": 0.7
@@ -119,7 +119,7 @@ def run_experiment(energy_aware):
                     else "Standard"
                 ),
                 "Round": round_number,
-                "Device": name,
+                "Client": name,
                 "Participated": participated,
                 "Energy_Before": energy_before,
                 "Energy_Used": cost if participated else 0.0,
@@ -154,14 +154,14 @@ def summarize_results(results):
 
         final_energy = (
             data.sort_values("Round")
-            .groupby("Device")["Energy_Remaining"]
+            .groupby("Client")["Energy_Remaining"]
             .last()
         )
 
-        print("Final device energy levels:")
+        print("Final client energy levels:")
 
-        for device, value in final_energy.items():
-            print(f"  {device}: {value:.2f}")
+        for client, value in final_energy.items():
+            print(f"  {client}: {value:.2f}")
 
 
 def main():
@@ -234,16 +234,16 @@ def main():
     plt.savefig("energy_per_round.png", dpi=150)
     plt.show()
 
-    # Plot final energy remaining for each device.
+    # Plot final energy remaining for each client.
     final = (
         results.sort_values("Round")
-        .groupby(["Strategy", "Device"])["Energy_Remaining"]
+        .groupby(["Strategy", "Client"])["Energy_Remaining"]
         .last()
         .reset_index()
     )
 
     final_pivot = final.pivot(
-        index="Device",
+        index="Client",
         columns="Strategy",
         values="Energy_Remaining"
     )
@@ -254,7 +254,7 @@ def main():
     )
 
     plt.ylabel("Remaining Simulated Energy Units")
-    plt.title("Final Energy Remaining per IoT Device")
+    plt.title("Final Energy Remaining per Client")
     plt.xticks(rotation=25, ha="right")
     plt.tight_layout()
     plt.savefig("final_energy_comparison.png", dpi=150)

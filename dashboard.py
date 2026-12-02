@@ -8,6 +8,13 @@ from xml.sax.saxutils import escape
 
 import pandas as pd
 import streamlit as st
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 
 try:
     import plotly.express as px
@@ -38,7 +45,7 @@ def load_mqtt_security_events():
     except (OSError, json.JSONDecodeError):
         return []
 
-    return events[-50:]
+    return events
 CHART_COLORS = ["#45d9e8", "#4f83ff", "#8a78ff", "#39d6b1"]
 
 st.set_page_config(
@@ -1785,6 +1792,7 @@ elif section == "Federated Learning + Energy Analysis":
             pd.DataFrame(participation_rows),
             hide_index=True,
             width="stretch",
+            height=260,
         )
         zero_selection_summary = "; ".join(
             "{}: {}".format(
@@ -1932,14 +1940,24 @@ elif section == "Federated Learning + Energy Analysis":
     with st.expander("Raw saved results", expanded=False):
         if results_available:
             st.subheader("Experiment results")
-            st.dataframe(results, hide_index=True, width="stretch")
+            st.dataframe(
+                results,
+                hide_index=True,
+                width="stretch",
+                height=320,
+            )
         else:
             st.warning(results_error)
 
         if round_metrics is not None:
             st.subheader("Saved round metrics (simulated energy)")
             st.caption("Energy values in this table are simulated estimates.")
-            st.dataframe(round_metrics, hide_index=True, width="stretch")
+            st.dataframe(
+                round_metrics,
+                hide_index=True,
+                width="stretch",
+                height=320,
+            )
         else:
             st.warning(round_metrics_error)
 
@@ -1949,7 +1967,12 @@ elif section == "Federated Learning + Energy Analysis":
                 "Participation records are simulated; energy fields are "
                 "simulation estimates."
             )
-            st.dataframe(participation, hide_index=True, width="stretch")
+            st.dataframe(
+                participation,
+                hide_index=True,
+                width="stretch",
+                height=320,
+            )
         else:
             st.warning(participation_error)
 
@@ -2001,50 +2024,143 @@ elif section == "Threat Detection":
         unsafe_allow_html=True,
     )
 
-    mqtt_events = load_mqtt_security_events()
+    mqtt_event_history = load_mqtt_security_events()
+    mqtt_events = mqtt_event_history[-50:]
 
     if mqtt_events:
-        mqtt_columns = st.columns(3)
-        mqtt_columns[0].metric("MQTT Events", len(mqtt_events))
-        mqtt_columns[1].metric(
-            "Blocked",
-            sum(event["status"] == "blocked" for event in mqtt_events),
+        burst_counts = {}
+        for event in mqtt_events:
+            if event.get("demo_type") != "rate_limit_burst":
+                continue
+            device_id = event.get("device_id") or "unknown device"
+            counts = burst_counts.setdefault(
+                device_id,
+                {"allowed": 0, "limited": 0, "other": 0},
+            )
+            status = event.get("status")
+            counts[status if status in ("allowed", "limited") else "other"] += 1
+        if burst_counts:
+            burst_summary = " · ".join(
+                f"{device_id}: {counts['allowed']} allowed / "
+                f"{counts['limited']} limited / {counts['other']} other"
+                for device_id, counts in burst_counts.items()
+            )
+            st.caption(f"Rate-limit burst outcomes by device · {burst_summary}")
+
+        blocked_ddos_count = sum(
+            event.get("status") == "blocked"
+            and event.get("reason") == "Predicted DDoS traffic"
+            for event in mqtt_events
         )
-        mqtt_columns[2].metric(
-            "Allowed",
-            sum(event["status"] == "allowed" for event in mqtt_events),
+        allowed_normal_count = sum(
+            event.get("status") == "allowed"
+            for event in mqtt_events
         )
+        rate_limited_count = sum(
+            event.get("status") == "limited"
+            and str(event.get("reason", "")).startswith("Rate limit exceeded")
+            for event in mqtt_events
+        )
+        summary_cards = [
+            ("MQTT Events", len(mqtt_events), "#45d9e8"),
+            ("Blocked · predicted DDoS", blocked_ddos_count, "#ff7886"),
+            ("Allowed · normal", allowed_normal_count, "#70e6d5"),
+            ("Limited · rate limit", rate_limited_count, "#f2c56b"),
+        ]
+        summary_html = [
+            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0;">'
+        ]
+        for label, count, color in summary_cards:
+            summary_html.append(
+                '<div style="border:1px solid rgba(126,181,207,.2);'
+                'border-radius:14px;padding:13px 15px;'
+                'background:rgba(15,27,43,.72);">'
+                f'<div style="color:{color};font-size:.82rem;font-weight:650;">'
+                f'{escape(label)}</div>'
+                f'<div style="color:{color};font-size:1.55rem;'
+                f'font-weight:750;margin-top:4px;">{count}</div></div>'
+            )
+        summary_html.append("</div>")
+        st.markdown("".join(summary_html), unsafe_allow_html=True)
         st.caption(
-            "Counts cover all logged MQTT events (both demo types); replay "
-            "evaluation below covers only independent_test_replay events."
+            "Counts cover the latest 50 MQTT events across demo types; replay "
+            "evaluation uses independent_test_replay events only."
         )
 
                 # Evaluate only MQTT events that contain a valid reference label.
+        replay_events = [
+            event for event in mqtt_event_history
+            if event.get("demo_type") == "independent_test_replay"
+        ]
         labelled_events = [
-            event for event in mqtt_events
+            event for event in replay_events[-50:]
             if event.get("actual_label") in (0, 1)
             and event.get("prediction") in (0, 1)
-            and event.get("demo_type")
-            == "independent_test_replay"
         ]
 
         if labelled_events:
-            correct = sum(
-                event["actual_label"] == event["prediction"]
-                for event in labelled_events
-            )
-            incorrect = len(labelled_events) - correct
-            accuracy = correct / len(labelled_events)
-
             st.markdown("**Dataset Replay Evaluation**")
-            eval_columns = st.columns(3)
-            eval_columns[0].metric("Evaluated", len(labelled_events))
-            eval_columns[1].metric("Correct", correct)
-            eval_columns[2].metric("Incorrect", incorrect)
+            actual_labels = [
+                event["actual_label"] for event in labelled_events
+            ]
+            predictions = [
+                event["prediction"] for event in labelled_events
+            ]
+            matrix = confusion_matrix(
+                actual_labels,
+                predictions,
+                labels=[0, 1],
+            )
+            true_negative, false_positive, false_negative, true_positive = (
+                matrix.ravel()
+            )
+            accuracy = accuracy_score(actual_labels, predictions)
+            precision = precision_score(
+                actual_labels,
+                predictions,
+                zero_division=0,
+            )
+            recall = recall_score(
+                actual_labels,
+                predictions,
+                zero_division=0,
+            )
+            f1 = f1_score(actual_labels, predictions, zero_division=0)
+            false_positive_rate = (
+                false_positive / (false_positive + true_negative)
+                if false_positive + true_negative
+                else 0.0
+            )
 
-            st.metric(
-                "Replay Accuracy",
-                f"{accuracy:.2%}",
+            replay_metric_columns = st.columns(5)
+            replay_metric_columns[0].metric("Accuracy", f"{accuracy:.2%}")
+            replay_metric_columns[1].metric(
+                "Precision · DDoS",
+                f"{precision:.2%}",
+            )
+            replay_metric_columns[2].metric(
+                "Recall · DDoS",
+                f"{recall:.2%}",
+            )
+            replay_metric_columns[3].metric("F1-score", f"{f1:.2%}")
+            replay_metric_columns[4].metric(
+                "False-positive rate",
+                f"{false_positive_rate:.2%}",
+            )
+
+            st.markdown(
+                "**Confusion matrix · rows actual, columns predicted**"
+            )
+            confusion_table = pd.DataFrame(
+                matrix,
+                index=["Normal", "DDoS"],
+                columns=["Predicted normal", "Predicted DDoS"],
+            ).rename_axis("Actual").reset_index()
+            st.dataframe(
+                confusion_table,
+                hide_index=True,
+                width="stretch",
+                height=160,
             )
 
             evaluation_table = pd.DataFrame([
@@ -2062,13 +2178,27 @@ elif section == "Threat Detection":
             ])
 
             st.dataframe(
-                evaluation_table,
-                use_container_width=True,
+                evaluation_table.head(10),
+                width="stretch",
+                height=400,
                 hide_index=True,
             )
+            st.caption(
+                f"Showing up to 10 of {len(evaluation_table)} labelled replay "
+                "details; the complete table is in Raw saved results."
+            )
+            with st.expander("Raw saved results", expanded=False):
+                st.dataframe(
+                    evaluation_table,
+                    width="stretch",
+                    height=400,
+                    hide_index=True,
+                )
         else:
             st.info(
-                "No labelled dataset replay events available for evaluation yet."
+                "No labelled independent_test_replay events are available. "
+                "From the project root, run `python mqtt_traffic_publisher.py` "
+                "to publish replay examples, then refresh this page."
             )
 
         recent_events = pd.DataFrame([
@@ -2086,13 +2216,14 @@ elif section == "Threat Detection":
                     if event.get("actual_label") is not None else "—"
                 ),
             }
-            for event in reversed(mqtt_events[-5:])
+            for event in reversed(mqtt_events[-10:])
         ])
         st.subheader("Recent logged decisions")
         st.dataframe(
             recent_events,
             hide_index=True,
             width="stretch",
+            height=240,
         )
     else:
         st.info(
