@@ -18,7 +18,7 @@ from sklearn.metrics import (
 from sklearn.preprocessing import StandardScaler
 
 from energy_config import CLIENT_CONFIG
-from energy_aware_selection import select_clients
+from energy_aware_selection import select_clients, select_balanced_clients
 from energy_simulator import (
     charge_clients,
     create_energy_state,
@@ -351,8 +351,12 @@ def run_federated_experiment(
     client_data,
     X_test,
     y_test,
-    energy_aware,
-    track_energy,
+    energy_aware=False,
+    track_energy=False,
+    selection_mode="standard",
+    energy_weight=0.4,
+    data_weight=0.3,
+    fairness_weight=0.3,
     defense_enabled=True,
     configuration=None,
     malicious_client=None,
@@ -374,10 +378,17 @@ def run_federated_experiment(
         classes=np.array([0, 1]),
     )
 
-    strategy = configuration or (
-        "Energy-aware FedAvg" if energy_aware else "Standard FedAvg"
-    )
+    strategy = configuration or {
+        "standard": "Standard FedAvg",
+        "energy": "Energy-aware FedAvg",
+        "balanced": "Balanced FedAvg",
+    }.get(selection_mode, "Standard FedAvg")
+    if energy_aware:
+        selection_mode = "energy"
     energy_state = create_energy_state() if track_energy else None
+    last_selected_round = {
+        f"client{number}": 0 for number in range(1, len(client_data) + 1)
+    }
     client_numbers = {
         f"client{number}": number
         for number in range(1, len(client_data) + 1)
@@ -389,6 +400,7 @@ def run_federated_experiment(
 
     participation_rows = []
     round_metrics = []
+    defense_counts = {"accepted": 0, "flagged": 0, "reduced": 0, "rejected": 0}
     poisoning_round_metrics = []
     print(f"\nStarting {strategy}...")
 
@@ -398,8 +410,29 @@ def run_federated_experiment(
         energy_used = {}
         energy_before = energy_state.copy() if track_energy else {}
 
-        if energy_aware:
+        if selection_mode == "energy":
             selected_clients = select_clients(energy_state)
+            selected_client_ids = [
+                client_numbers[client_id]
+                for client_id in selected_clients
+            ]
+        elif selection_mode == "balanced":
+            ddos_counts = {
+                f"client{idx}": int((y == 1).sum())
+                for idx, (_, y) in enumerate(client_data, start=1)
+            }
+            max_ddos = max(ddos_counts.values()) or 1
+            selected_clients = select_balanced_clients(
+                energy_state,
+                round_no,
+                ROUNDS,
+                last_selected_round,
+                ddos_counts,
+                max_ddos,
+                energy_weight,
+                data_weight,
+                fairness_weight,
+            )
             selected_client_ids = [
                 client_numbers[client_id]
                 for client_id in selected_clients
@@ -410,6 +443,9 @@ def run_federated_experiment(
                 f"client{client_id}"
                 for client_id in selected_client_ids
             ]
+
+        for client_id in selected_clients:
+            last_selected_round[client_id] = round_no
 
         print(f"\nRound {round_no}/{ROUNDS}")
         print("  Participating clients:", selected_client_ids)
@@ -528,6 +564,9 @@ def run_federated_experiment(
                 f"{result['decision']} - {result['reason']}"
             )
 
+            decision = result["decision"]
+            if decision in defense_counts:
+                defense_counts[decision] += 1
             if entry["client_number"] == malicious_client:
                 malicious_decision = result["decision"].title()
 
@@ -618,6 +657,7 @@ def run_federated_experiment(
         "poisoning_round_metrics": poisoning_round_metrics,
         "final_metrics": final_metrics,
         "final_per_class_metrics": final_per_class_metrics,
+        "defense_counts": defense_counts,
     }
 
 
@@ -635,6 +675,7 @@ def save_comparison_results(results, results_dir):
 
     participation_rows = []
     round_metrics = []
+    defense_counts = {"accepted": 0, "flagged": 0, "reduced": 0, "rejected": 0}
     summary_rows = []
 
     for result in results:
@@ -751,6 +792,15 @@ def main():
     parser = argparse.ArgumentParser(
         description="Train and compare standard and energy-aware FedAvg."
     )
+    parser.add_argument(
+        "--selection",
+        choices=["standard", "energy", "balanced"],
+        default="standard",
+        help="Client selection mode.",
+    )
+    parser.add_argument("--w-energy", type=float, default=0.4)
+    parser.add_argument("--w-data", type=float, default=0.3)
+    parser.add_argument("--w-fairness", type=float, default=0.3)
     policy_group = parser.add_mutually_exclusive_group()
     policy_group.add_argument(
         "--energy-aware",
@@ -814,6 +864,8 @@ def main():
         default=PROJECT_DIR / "multi_seed_results.csv",
         help="New CSV path for multi-seed evaluation results.",
     )
+    parser.add_argument("--selection-comparison", action="store_true", help="Run standard, energy, balanced over seeds 1-5.")
+    parser.add_argument("--selection-comparison-results", type=Path, default=PROJECT_DIR / "selection_comparison_results.csv")
     args = parser.parse_args()
 
     energy_log_path = args.energy_log.resolve()
@@ -837,6 +889,7 @@ def main():
             f"{poisoning_results_path}. Choose a new path with "
             "--poisoning-results."
         )
+    selection_comparison_results_path = args.selection_comparison_results.resolve()
     if args.multi_seed_evaluation and multi_seed_results_path.exists():
         raise FileExistsError(
             "Refusing to overwrite existing multi-seed results: "
@@ -870,6 +923,71 @@ def main():
                 )
                 multi_seed_rows.append(build_multi_seed_result_row(seed, result))
         save_multi_seed_results(multi_seed_rows, multi_seed_results_path)
+        return
+
+    if args.selection_comparison:
+        import csv
+        from collections import Counter
+        rows = []
+        for seed in range(1, 6):
+            for mode in ("standard", "energy", "balanced"):
+                result = run_federated_experiment(
+                    client_data,
+                    X_test,
+                    y_test,
+                    energy_aware=(mode == "energy"),
+                    track_energy=True,
+                    selection_mode=mode,
+                    seed=seed,
+                )
+                counts = Counter()
+                for r in result["participation_rows"]:
+                    if r["Participated"]:
+                        counts[r["Client"]] += 1
+                client_counts = [counts["client%d" % i] for i in range(1, 6)]
+                total = sum(client_counts)
+                sq = sum(c*c for c in client_counts)
+                jain = (total*total)/(5*sq) if sq else 0.0
+                rows.append({
+                    "Seed": seed,
+                    "Selection_Mode": mode,
+                    "Accuracy": result["final_metrics"]["Accuracy"],
+                    "Precision": result["final_metrics"]["Precision"],
+                    "DDoS_Recall": result["final_metrics"]["Recall"],
+                    "F1": result["final_metrics"]["F1_Score"],
+                    "FPR": result["final_metrics"]["False_Positive_Rate"],
+                    "Total_Simulated_Energy": sum(r["Energy_Used"] for r in result["participation_rows"]),
+                    "Client_1": client_counts[0],
+                    "Client_2": client_counts[1],
+                    "Client_3": client_counts[2],
+                    "Client_4": client_counts[3],
+                    "Client_5": client_counts[4],
+                    "Min_Participation": min(client_counts),
+                    "Jain_Fairness_Index": jain,
+                    "Defense_Accepted": result["defense_counts"]["accepted"],
+                    "Defense_Flagged": result["defense_counts"]["flagged"],
+                    "Defense_Reduced": result["defense_counts"]["reduced"],
+                    "Defense_Rejected": result["defense_counts"]["rejected"],
+                })
+        fieldnames = list(rows[0].keys())
+        with open(selection_comparison_results_path, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=fieldnames)
+            w.writeheader()
+            w.writerows(rows)
+        print("Saved", selection_comparison_results_path)
+        for mode in ("standard", "energy", "balanced"):
+            mr = [r for r in rows if r["Selection_Mode"] == mode]
+            def mean(k): return sum(r[k] for r in mr)/len(mr)
+            def std(k):
+                m=mean(k); return (sum((r[k]-m)**2 for r in mr)/(len(mr)-1))**0.5
+            print()
+            print("Mode:", mode)
+            print("Accuracy mean/std:", mean("Accuracy"), std("Accuracy"))
+            print("DDoS_Recall mean/std:", mean("DDoS_Recall"), std("DDoS_Recall"))
+            print("FPR mean/std:", mean("FPR"), std("FPR"))
+            print("Total_Simulated_Energy mean/std:", mean("Total_Simulated_Energy"), std("Total_Simulated_Energy"))
+            print("Participations:", [mr[0]["Client_%d" % i] for i in range(1,6)])
+            print("Jain:", mr[0]["Jain_Fairness_Index"])
         return
 
     if args.poisoning_experiment:
@@ -945,7 +1063,11 @@ def main():
         X_test,
         y_test,
         energy_aware=args.energy_aware,
-        track_energy=args.energy_aware,
+        track_energy=args.energy_aware or args.selection in ("energy", "balanced"),
+        selection_mode=args.selection,
+        energy_weight=args.w_energy if hasattr(args,'w_energy') else 0.4,
+        data_weight=args.w_data if hasattr(args,'w_data') else 0.3,
+        fairness_weight=args.w_fairness if hasattr(args,'w_fairness') else 0.3,
     )
 
     print("\nFederated learning completed.")
