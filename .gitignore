@@ -5,3 +5,17 @@ venv/
 .env
 backups/
 dashboard_backup_*.py
+
+# Temporary project outputs
+comp_out.txt
+out.txt
+outb.txt
+mqtt_security_events.jsonl
+runs/
+
+# Local backup
+webdash/app_backup.py
+
+# Old Streamlit modules
+live_fl_run.py
+live_monitor.py

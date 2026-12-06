@@ -1,8 +1,9 @@
 
 import argparse
 import csv
+import json
+import time
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
@@ -43,6 +44,10 @@ NUMBER_OF_CLIENTS = 5
 ROUNDS = 5
 LOCAL_EPOCHS = 3
 RANDOM_SEED = 42
+def write_live_event(log_file, event):
+    json.dump(event, log_file)
+    log_file.write("\n")
+    log_file.flush()
 LABEL_COLUMN = "Label"
 
 
@@ -362,7 +367,10 @@ def run_federated_experiment(
     malicious_client=None,
     poison_rate=0.0,
     seed=RANDOM_SEED,
+    live_log=None,
+    run_id=None,
 ):
+    run_started_at = time.perf_counter()
     """Run one policy from the same deterministic initial model."""
     first_X, first_y = client_data[0]
     global_model = SGDClassifier(
@@ -385,7 +393,25 @@ def run_federated_experiment(
     }.get(selection_mode, "Standard FedAvg")
     if energy_aware:
         selection_mode = "energy"
+    if live_log is not None:
+        track_energy = True
     energy_state = create_energy_state() if track_energy else None
+    if live_log is not None:
+        write_live_event(
+            live_log,
+            {
+                "event": "start",
+                "run_id": run_id,
+                "mode": selection_mode,
+                "malicious_client": malicious_client,
+                "poison_rate": (
+                    poison_rate if malicious_client is not None else None
+                ),
+                "defense_enabled": defense_enabled,
+                "clients": list(range(1, len(client_data) + 1)),
+                "start_energy": energy_state.copy(),
+            },
+        )
     last_selected_round = {
         f"client{number}": 0 for number in range(1, len(client_data) + 1)
     }
@@ -409,7 +435,8 @@ def run_federated_experiment(
         client_sizes = []
         energy_used = {}
         energy_before = energy_state.copy() if track_energy else {}
-
+        balanced_scores = {}
+        round_defense = {}
         if selection_mode == "energy":
             selected_clients = select_clients(energy_state)
             selected_client_ids = [
@@ -422,7 +449,7 @@ def run_federated_experiment(
                 for idx, (_, y) in enumerate(client_data, start=1)
             }
             max_ddos = max(ddos_counts.values()) or 1
-            selected_clients = select_balanced_clients(
+            selected_clients,balanced_scores = select_balanced_clients(
                 energy_state,
                 round_no,
                 ROUNDS,
@@ -432,6 +459,7 @@ def run_federated_experiment(
                 energy_weight,
                 data_weight,
                 fairness_weight,
+                return_scores=True,
             )
             selected_client_ids = [
                 client_numbers[client_id]
@@ -565,6 +593,8 @@ def run_federated_experiment(
             )
 
             decision = result["decision"]
+            round_defense[entry["client_id"]] = decision
+
             if decision in defense_counts:
                 defense_counts[decision] += 1
             if entry["client_number"] == malicious_client:
@@ -596,8 +626,10 @@ def run_federated_experiment(
             )
         else:
             print("  Security: no accepted or reduced updates; global model unchanged.")
+
         predictions = global_model.predict(X_test)
         metrics = calculate_metrics(y_test, predictions)
+
         round_metrics.append(
             {
                 "Strategy": strategy,
@@ -607,6 +639,26 @@ def run_federated_experiment(
                 **metrics,
             }
         )
+
+        round_log_data = {
+            "round": round_no,
+            "selected": selected_client_ids,
+            "energy_left": energy_state.copy() if track_energy else {},
+            "defense": round_defense.copy(),
+            "balanced_scores": balanced_scores.copy(),
+            "malicious_client": malicious_client,
+            "malicious_client_selected": malicious_client_selected,
+        }
+        if live_log is not None:
+            write_live_event(
+                live_log,
+                {
+                    "event": "round",
+                    **round_log_data,
+                    "accuracy": metrics["Accuracy"],
+                },
+            )
+
         if configuration is not None:
             poisoning_round_metrics.append(
                 {
@@ -620,7 +672,6 @@ def run_federated_experiment(
                     "Defense_Decision": malicious_decision,
                 }
             )
-
         print(f"  Accuracy:  {metrics['Accuracy']:.4f}")
         print(f"  Precision: {metrics['Precision']:.4f}")
         print(f"  Recall:    {metrics['Recall']:.4f}")
@@ -649,7 +700,30 @@ def run_federated_experiment(
             zero_division=0,
         )
     )
+    if live_log is not None:
+        participations = {
+            f"client{number}": sum(
+                1
+                for row in participation_rows
+                if row["Client"] == f"client{number}"
+                and row["Participated"]
+            )
+            for number in range(1, len(client_data) + 1)
+        }
 
+        total_simulated_energy = sum(
+            row["Energy_Used"] for row in participation_rows
+        )
+
+        write_live_event(
+            live_log,
+            {
+                "event": "finished",
+                "duration_seconds": round(time.perf_counter() - run_started_at, 2),
+                "total_simulated_energy": total_simulated_energy,
+                "participations": participations,
+            },
+        )
     return {
         "strategy": strategy,
         "participation_rows": participation_rows,
@@ -866,13 +940,70 @@ def main():
     )
     parser.add_argument("--selection-comparison", action="store_true", help="Run standard, energy, balanced over seeds 1-5.")
     parser.add_argument("--selection-comparison-results", type=Path, default=PROJECT_DIR / "selection_comparison_results.csv")
+    parser.add_argument(
+        "--run-dir",
+        type=Path,
+        default=None,
+        help="Create a new isolated directory for a live training run.",
+    )
+    parser.add_argument(
+        "--live-log",
+        type=Path,
+        default=None,
+        help="Write live training events to a JSONL file.",
+    )
+    parser.add_argument(
+        "--live-malicious-client",
+        type=int,
+        default=None,
+        help="Optional malicious client for a live run.",
+    )
+    parser.add_argument(
+        "--live-poison-rate",
+        type=float,
+        default=0.0,
+        help="Label-flipping rate for the live run.",
+    )
+    parser.add_argument(
+        "--disable-defense",
+        action="store_true",
+        help="Disable update defense for a live run.",
+    )
     args = parser.parse_args()
+    if (args.run_dir is None) != (args.live_log is None):
+        parser.error("--run-dir and --live-log must be supplied together.")
+    if args.run_dir is not None:
+        if not 0.0 <= args.live_poison_rate <= 1.0:
+            parser.error("--live-poison-rate must be between 0.0 and 1.0.")
 
+        if args.live_poison_rate > 0 and args.live_malicious_client is None:
+            parser.error("A malicious client is required when poisoning is enabled.")
+
+        if args.live_malicious_client is not None:
+            if not 1 <= args.live_malicious_client <= NUMBER_OF_CLIENTS:
+                parser.error("--live-malicious-client must be between 1 and 5.")
     energy_log_path = args.energy_log.resolve()
     results_dir = args.results_dir.resolve()
+    run_dir = None
+    live_log_path = None
+
+    if args.run_dir is not None:
+        run_dir = args.run_dir.resolve()
+
+        if run_dir.exists():
+            raise FileExistsError(
+                f"Refusing to overwrite existing run directory: {run_dir}"
+            )
+
+        run_dir.mkdir(parents=True)
+
+        live_log_path = (run_dir / args.live_log.name).resolve()
+
+        if live_log_path.parent != run_dir:
+            raise ValueError("--live-log must be a filename, not a path.")
+        
     poisoning_results_path = args.poisoning_results.resolve()
     multi_seed_results_path = args.multi_seed_results.resolve()
-
     if args.energy_aware and energy_log_path.exists():
         raise FileExistsError(
             f"Refusing to overwrite existing energy log: {energy_log_path}. "
@@ -1055,10 +1186,58 @@ def main():
                 track_energy=True,
             ),
         ]
+
         save_comparison_results(results, results_dir)
         return
 
+    # Live training run
+    if run_dir is not None:
+        live_client_data = client_data
+
+        if args.live_poison_rate > 0:
+            live_client_data = create_poisoned_client_data(
+                client_data,
+                args.live_malicious_client,
+                args.live_poison_rate,
+            )
+
+        with open(live_log_path, "w", encoding="utf-8") as live_log:
+            try:
+                result = run_federated_experiment(
+                    live_client_data,
+                    X_test,
+                    y_test,
+                    energy_aware=(
+                        args.energy_aware or args.selection == "energy"
+                    ),
+                    track_energy=True,
+                    selection_mode=args.selection,
+                    energy_weight=args.w_energy,
+                    data_weight=args.w_data,
+                    fairness_weight=args.w_fairness,
+                    defense_enabled=not args.disable_defense,
+                    malicious_client=args.live_malicious_client,
+                    poison_rate=args.live_poison_rate,
+                    live_log=live_log,
+                    run_id=run_dir.name,
+                )
+            except Exception as exc:
+                write_live_event(
+                    live_log,
+                    {
+                        "event": "error",
+                        "message": str(exc),
+                    },
+                )
+                raise
+
+        print("\nLive federated learning run completed.")
+        print("Run directory:", run_dir)
+        print("Live event log:", live_log_path)
+        return
+
     result = run_federated_experiment(
+
         client_data,
         X_test,
         y_test,

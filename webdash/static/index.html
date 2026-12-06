@@ -55,6 +55,249 @@ td.why{white-space:normal;min-width:220px}
 .note{margin-top:14px;font-size:12.5px;color:var(--muted)}
 .soon{background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:22px;color:var(--muted);max-width:560px}
 @media (max-width:760px){body{flex-direction:column}nav{width:100%}.counts{grid-template-columns:repeat(2,1fr)}}
+
+.flow-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.flow-step {
+  flex: 1 1 130px;
+  min-width: 120px;
+  padding: 14px 10px;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.flow-arrow {
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.flow-description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.flow-step small {
+  display: block;
+  margin-top: 5px;
+  font-weight: normal;
+  color: var(--muted);
+}
+
+/* Live Monitor simulated traffic animation */
+.traffic-flow {
+  margin: 16px 0 22px;
+  overflow: hidden;
+}
+
+.flow-track {
+  position: relative;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+
+.flow-node {
+  position: relative;
+  flex: 1;
+  min-width: 105px;
+  text-align: center;
+  padding: 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.flow-arrow {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.flow-packet {
+  position: absolute;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+  animation: trafficMove 1.4s ease-in-out forwards;
+}
+
+.flow-packet.allowed { background: #22c55e; }
+.flow-packet.blocked { background: #ef4444; }
+.flow-packet.limited { background: #f59e0b; }
+.flow-packet.invalid { background: #a855f7; }
+
+@keyframes trafficMove {
+  from {
+    left: 2%;
+    opacity: 1;
+  }
+  to {
+    left: 96%;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-packet {
+    animation: none;
+    display: none;
+  }
+}
+
+
+/* Live FL demonstration */
+.fl-client-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.fl-client-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px;
+}
+
+.fl-client-card.selected {
+  border: 2px solid var(--ok);
+}
+
+.fl-client-card.malicious {
+  border: 2px solid var(--bad);
+}
+
+.fl-energy-track {
+  height: 9px;
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.fl-energy-fill {
+  height: 100%;
+  background: var(--ok);
+  border-radius: 8px;
+}
+
+.fl-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.fl-step {
+  padding: 12px 5px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  background: var(--panel);
+}
+
+.fl-step.active {
+  border: 2px solid var(--ok);
+  font-weight: bold;
+}
+
+.fl-step.completed {
+  background: var(--panel);
+  border-color: var(--ok);
+}
+
+.fl-decision {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  margin: 3px;
+  border: 1px solid var(--line);
+}
+
+.fl-participation {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+
+.fl-participation th,
+.fl-participation td {
+  padding: 9px 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+/* Live FL configuration controls */
+#fl select {
+  width: 100%;
+  max-width: 320px;
+  padding: 9px 12px;
+  margin: 6px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+
+#fl input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ok);
+  vertical-align: middle;
+  margin-right: 7px;
+}
+
+#fl label {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+#flStartButton {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--accent);
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#flStartButton:hover {
+  filter: brightness(1.08);
+}
+
+#flStartButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 </style>
 </head>
 <body>
@@ -76,6 +319,23 @@ td.why{white-space:normal;min-width:220px}
       <div class="count"><span>Rate limited</span><b id="c-limited">0</b></div>
       <div class="count"><span>Invalid</span><b id="c-invalid">0</b></div>
     </div>
+
+    <div class="dev traffic-flow">
+      <h3>Simulated Traffic Flow</h3>
+      <div class="flow-track" id="trafficFlow">
+        <div class="flow-node">Virtual Devices</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">MQTT Broker</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">Python Receiver</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">Security Checks</div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-node">Dashboard</div>
+      </div>
+      <p class="note">Animated representation of simulated MQTT messages and security decisions.</p>
+    </div>
+
     <h3>Devices</h3>
     <div id="devices" class="devices"></div>
     <h3>Latest decisions</h3>
@@ -88,11 +348,207 @@ td.why{white-space:normal;min-width:220px}
     <p class="note">Counts cover the whole log file, which may include earlier test runs.</p>
   </section>
 
-  <section id="fl" class="view"><h2>Live FL Run</h2><div class="soon">Coming in Step 3: choose a selection mode, switch the poisoned client on, and watch each round.</div></section>
-  <section id="results" class="view"><h2>Results</h2><div class="soon">Coming in Step 4: the saved comparison of Standard, Energy-only and Balanced selection.</div></section>
-  <section id="how" class="view"><h2>How it works</h2><div class="soon">Coming in Step 4: the system diagram and the limitations.</div></section>
-</main>
+  <section id="fl" class="view">
+  <h2>Live FL Run</h2>
 
+  <div class="note">
+    Start a federated learning experiment and watch the five training rounds.
+    This runs separately from the live IoT traffic monitor.
+  </div>
+
+  <div class="dev">
+    <h3>Run Configuration</h3>
+
+    <label for="flMode">Client selection strategy</label>
+    <select id="flMode">
+      <option value="standard">Standard</option>
+      <option value="energy">Energy-only</option>
+      <option value="balanced">Balanced</option>
+    </select>
+
+    <label>
+      <input type="checkbox" id="flPoisonEnabled">
+      Enable poisoning attack
+    </label>
+
+    <div id="flPoisonOptions" style="display:none;">
+      <label for="flMaliciousClient">Malicious client</label>
+      <select id="flMaliciousClient">
+        <option value="1">Client 1</option>
+        <option value="2">Client 2</option>
+        <option value="3" selected>Client 3</option>
+        <option value="4">Client 4</option>
+        <option value="5">Client 5</option>
+      </select>
+
+      <label for="flPoisonRate">Poison rate</label>
+      <select id="flPoisonRate">
+        <option value="0.1">10%</option>
+        <option value="0.3" selected>30%</option>
+        <option value="0.5">50%</option>
+        <option value="1.0">100%</option>
+      </select>
+    </div>
+
+    <label>
+      <input type="checkbox" id="flDefenseEnabled" checked>
+      Enable model-update defense
+    </label>
+
+    <button id="flStartButton" onclick="startFlRun()">Start FL Run</button>
+    <p id="flRunMessage" class="note">Ready to start.</p>
+    <p id="flRunStatus" class="note">No run started</p>
+  </div>
+
+<div class="dev">
+  <h3>Federated Learning Demonstration</h3>
+  <p class="flow-description">
+    Follow client selection, local training, security checks and aggregation
+    round by round.
+  </p>
+
+  <div id="flStepper" class="fl-stepper">
+    <div class="fl-step active">Round 1</div>
+    <div class="fl-step">Round 2</div>
+    <div class="fl-step">Round 3</div>
+    <div class="fl-step">Round 4</div>
+    <div class="fl-step">Round 5</div>
+  </div>
+
+  <div id="flDemo" class="empty">
+    Start an FL run to see the demonstration.
+  </div>
+</div>
+
+<div class="dev">
+  <h3>Five Client Network</h3>
+  <div id="flClients" class="fl-client-grid">
+    Client information will appear when training starts.
+  </div>
+</div>
+
+<div class="dev">
+  <h3>Client Participation Grid</h3>
+  <div id="flParticipation" class="empty">
+    Participation details will appear when the run finishes.
+  </div>
+</div>
+  <div class="dev">
+    <h3>Run Summary</h3>
+    <div id="flSummary" class="empty">No completed run yet.</div>
+  </div>
+</section>
+  <section id="results" class="view">
+  <h2>Experimental Results</h2>
+
+  <div class="note">
+    These are saved experiment results from CSV files.
+    They are separate from the live FL runs.
+  </div>
+
+  <div class="dev">
+    <h3>Client Selection Comparison</h3>
+    <div id="selectionResults" class="empty">
+      Loading saved selection results...
+    </div>
+  </div>
+
+  <div class="dev">
+    <h3>Energy and Fairness Comparison</h3>
+    <div id="energyResults" class="empty">
+      Loading energy and fairness results...
+    </div>
+  </div>
+  <div class="dev">
+  <h3>Visual Comparison</h3>
+  <div id="resultCharts"></div>
+</div>
+
+
+  <div class="dev">
+    <h3>Poisoning Defense Comparison</h3>
+    <div id="poisonResults" class="empty">
+      Loading poisoning experiment results...
+    </div>
+  </div>
+</section>
+<section id="how" class="view">
+  <h2>How the System Works</h2>
+  <div class="note">
+    This project combines IoT traffic security with privacy-preserving
+    federated learning and energy-aware client selection.
+  </div>
+  <div class="dev">
+    <h3>1. IoT Security Flow</h3>
+    <p class="flow-description">
+      IoT devices send telemetry messages. The Python receiver checks
+      each message and applies security rules before recording the result.
+    </p>
+
+    <div class="flow-container">
+      <div class="flow-step">IoT Devices<small>Normal and DDoS traffic</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">MQTT Broker<small>Mosquitto</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">Python Receiver<small>Receives messages</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">Security Checks<small>Validation and rate limiting</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">Decision and Log<small>Allow, block or limit</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">Dashboard<small>Displays events</small></div>
+    </div>
+  </div>
+  <div class="dev">
+    <h3>2. Federated Learning Flow</h3>
+    <p class="flow-description">
+      Five clients train their models locally using their own data.
+      Model updates are checked before aggregation into a global model.
+    </p>
+    <div class="flow-container">
+      <div class="flow-step">Five IoT Clients<small>Separate local datasets</small></div>
+<span class="flow-arrow">&rarr;</span>
+<div class="flow-step">Client Selection<small>Select participating clients</small></div>
+<span class="flow-arrow">&rarr;</span>
+<div class="flow-step">Local Training<small>Train on local data</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">Model Updates<small>Share parameters, not raw data</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">Security Defense<small>Check and adjust updates</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">FedAvg<small>Aggregate updates</small></div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-step">Global Model<small>Updated detection model</small></div>
+    </div>
+  </div>
+  <div class="dev">
+    <h3>3. Client Selection Strategies</h3>
+    <ul>
+      <li><strong>Standard:</strong> All available clients participate in every round.</li>
+      <li><strong>Energy-only:</strong> Clients are selected based on available energy.</li>
+      <li><strong>Balanced:</strong> Selection considers energy, data and participation fairness.</li>
+    </ul>
+  </div>
+  <div class="dev">
+    <h3>4. Security and Poisoning Defense</h3>
+    <ul>
+      <li>A simulated malicious client can send poisoned model updates.</li>
+      <li>The defense checks update properties and can accept, flag, reduce or reject updates.</li>
+      <li>Poisoning experiments compare defense enabled and disabled.</li>
+    </ul>
+  </div>
+  <div class="dev">
+    <h3>5. Project Limitations</h3>
+    <ul>
+      <li>Energy consumption is simulated, not measured on physical devices.</li>
+      <li>IoT devices are virtual simulations.</li>
+      <li>MQTT blocking is performed by the Python application, not directly by the broker.</li>
+      <li>Model-update defense reduces suspicious updates but does not guarantee detection of every attack.</li>
+      <li>High test accuracy does not guarantee identical performance in a real-world IoT deployment.</li>
+    </ul>
+  </div>
+</section>
+</main>
 <script>
 const $ = id => document.getElementById(id);
 function el(tag, cls, text){
@@ -107,13 +563,52 @@ function stamp(t){
   const d = new Date(t);
   return isNaN(d) ? String(t) : d.toLocaleTimeString();
 }
-
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === b.dataset.view));
 }));
+let seenTrafficEvents = new Set();
+let trafficInitialized = false;
+function animateTrafficEvent(event) {
+  const track = $("trafficFlow");
+  if (!track) return;
+  const packet = el("span", "flow-packet " + event.status);
+  packet.setAttribute("aria-hidden", "true");
+  track.appendChild(packet);
+  packet.addEventListener("animationend", () => packet.remove(), { once: true });
+  setTimeout(() => packet.remove(), 1600);
+}
+function updateTrafficFlow(events) {
+  if (!Array.isArray(events)) return;
+
+  const getKey = e =>
+    [e.time, e.device_id, e.status, e.demo_type].join("|");
+
+  if (!trafficInitialized) {
+    events.forEach(e => seenTrafficEvents.add(getKey(e)));
+    trafficInitialized = true;
+    return;
+  }
+
+  events.forEach(e => {
+    const key = getKey(e);
+
+    if (!seenTrafficEvents.has(key)) {
+      seenTrafficEvents.add(key);
+      animateTrafficEvent(e);
+    }
+  });
+
+  // Keep the tracker small.
+  if (seenTrafficEvents.size > 200) {
+    seenTrafficEvents = new Set(
+      Array.from(seenTrafficEvents).slice(-100)
+    );
+  }
+}
 
 function render(d){
+  updateTrafficFlow(d.latest);
   if (!d.log_found){
     $("state").textContent = "No event log found yet. Start the receiver and send a message.";
   }
@@ -147,6 +642,525 @@ function render(d){
   });
 }
 
+let flPolling = false;
+let flPollTimer = null;
+
+$("flPoisonEnabled").addEventListener("change", () => {
+  $("flPoisonOptions").style.display =
+    $("flPoisonEnabled").checked ? "block" : "none";
+});
+
+function flLine(container, label, value) {
+  const p = el("p");
+  p.appendChild(el("strong", "", label + ": "));
+  p.appendChild(document.createTextNode(String(value)));
+  container.appendChild(p);
+}
+
+let flSelectedRound = 0;
+let flDemoData = null;
+
+function renderFlEvents(data) {
+  flDemoData = data;
+
+  const events = Array.isArray(data.events) ? data.events : [];
+  const start = events.find(e => e.event === "start") || {};
+  const rounds = events.filter(e => e.event === "round");
+  const finished = events.find(e => e.event === "finished");
+  const failed = events.find(e => e.event === "error");
+
+  if (rounds.length && flSelectedRound >= rounds.length) {
+    flSelectedRound = rounds.length - 1;
+  }
+
+  // Round stepper
+  const stepper = $("flStepper");
+  stepper.replaceChildren();
+
+  for (let i = 0; i < 5; i++) {
+    const step = el("div", "fl-step", "Round " + (i + 1));
+
+    if (i < rounds.length) step.classList.add("completed");
+    if (i === flSelectedRound && i < rounds.length) {
+      step.classList.add("active");
+    }
+
+    if (i < rounds.length) {
+      step.addEventListener("click", () => {
+        flSelectedRound = i;
+        renderFlEvents(flDemoData);
+      });
+    } else {
+      step.style.opacity = "0.45";
+    }
+
+    stepper.appendChild(step);
+  }
+
+  // Selected round demonstration
+  const demo = $("flDemo");
+  demo.replaceChildren();
+
+  if (!rounds.length) {
+    demo.textContent = failed
+      ? failed.message
+      : "Waiting for the first training round...";
+  } else {
+    const round = rounds[flSelectedRound];
+    const selected = round.selected || [];
+
+    demo.appendChild(el("h3", "", "Round " + round.round));
+
+    flLine(
+      demo,
+      "1. Server selection",
+      selected.map(c => "Client " + c).join(", ")
+    );
+
+    flLine(
+      demo,
+      "2. Local training",
+      selected.length + " selected clients train using their own local data."
+    );
+
+    flLine(
+      demo,
+      "3. Model-update defense",
+      "The server checks the received updates before aggregation."
+    );
+
+    Object.entries(round.defense || {}).forEach(([client, decision]) => {
+      const badge = el(
+        "span",
+        "fl-decision",
+        client + ": " + decision
+      );
+      demo.appendChild(badge);
+    });
+
+    if (round.malicious_client) {
+      flLine(
+        demo,
+        "Malicious client",
+        "Client " + round.malicious_client +
+        (round.malicious_client_selected
+          ? " participated in this round."
+          : " was not selected in this round.")
+      );
+    }
+
+    flLine(
+      demo,
+      "4. FedAvg aggregation",
+      "The server aggregates the participating clients' model updates to update the global model."
+    );
+
+    if (round.accuracy !== undefined) {
+      flLine(
+        demo,
+        "Round accuracy",
+        (Number(round.accuracy) * 100).toFixed(2) + "%"
+      );
+    }
+
+    if (round.balanced_scores &&
+        Object.keys(round.balanced_scores).length) {
+      const scores = Object.entries(round.balanced_scores)
+        .map(([client, score]) =>
+          client + ": " + Number(score.total).toFixed(3)
+        );
+
+      flLine(demo, "Balanced selection scores", scores.join(" | "));
+    }
+  }
+
+  // Five client tiles and energy bars
+  const clientsBox = $("flClients");
+  clientsBox.replaceChildren();
+
+  const latestRound = rounds[flSelectedRound];
+  const energy = latestRound?.energy_left || start.start_energy || {};
+  const selectedNow = latestRound?.selected || [];
+  const malicious = start.malicious_client;
+
+  for (let i = 1; i <= 5; i++) {
+    const client = "client" + i;
+    const amount = Number(energy[client] ?? 0);
+    const card = el("div", "fl-client-card");
+
+    if (selectedNow.includes(i)) card.classList.add("selected");
+    if (malicious === i) card.classList.add("malicious");
+
+    card.appendChild(el("strong", "", "Client " + i));
+
+    if (malicious === i) {
+      card.appendChild(el("div", "fl-decision", "MALICIOUS"));
+    }
+
+    card.appendChild(el(
+      "div",
+      "flow-description",
+      selectedNow.includes(i) ? "Selected this round" : "Not selected"
+    ));
+
+    const initialEnergy = Number(start.start_energy?.[client] ?? 0);
+const percentage = initialEnergy > 0
+  ? (amount / initialEnergy) * 100
+  : 0;
+
+card.appendChild(el(
+  "div",
+  "",
+  amount.toFixed(1) + " of " + initialEnergy.toFixed(1) + " energy"
+));
+
+const track = el("div", "fl-energy-track");
+const fill = el("div", "fl-energy-fill");
+fill.style.width = Math.max(0, Math.min(100, percentage)) + "%";
+track.appendChild(fill);
+card.appendChild(track);
+
+    clientsBox.appendChild(card);
+  }
+
+  // Client-by-round participation grid
+  const participation = $("flParticipation");
+  participation.replaceChildren();
+
+  const table = el("table", "fl-participation");
+  const header = el("tr");
+  header.appendChild(el("th", "", "Client"));
+
+  for (let r = 1; r <= 5; r++) {
+    header.appendChild(el("th", "", "R" + r));
+  }
+
+  header.appendChild(el("th", "", "Total"));
+  table.appendChild(header);
+
+  for (let i = 1; i <= 5; i++) {
+    const row = el("tr");
+    row.appendChild(el("td", "", "Client " + i));
+
+    let count = 0;
+
+    for (let r = 0; r < 5; r++) {
+      const chosen = rounds[r]?.selected?.includes(i) || false;
+      if (chosen) count++;
+
+      row.appendChild(el(
+        "td",
+        "",
+        rounds[r] ? (chosen ? "✓" : "—") : "·"
+      ));
+    }
+
+    row.appendChild(el("td", "", String(count)));
+    table.appendChild(row);
+  }
+
+  participation.appendChild(table);
+
+  // Final summary
+  if (finished) {
+    $("flSummary").replaceChildren();
+
+    flLine(
+      $("flSummary"),
+      "Total simulated energy",
+      Number(finished.total_simulated_energy).toFixed(2)
+    );
+
+    flLine(
+      $("flSummary"),
+      "Duration",
+      Number(finished.duration_seconds).toFixed(2) + " seconds"
+    );
+
+    $("flRunStatus").textContent = "Completed";
+  } else if (failed) {
+    $("flRunStatus").textContent = "Failed";
+    $("flSummary").textContent =
+      failed.message || "The FL run failed.";
+  } else if (rounds.length) {
+    $("flRunStatus").textContent =
+      "Training: " + rounds.length + " / 5 rounds completed";
+  }
+}
+
+
+
+async function startFlRun() {
+  if (flPolling) return;
+
+  const button = $("flStartButton");
+  button.disabled = true;
+  $("flRunMessage").textContent = "Starting federated learning...";
+
+  const poisoning = $("flPoisonEnabled").checked;
+
+  const payload = {
+    mode: $("flMode").value,
+    malicious_client: poisoning
+      ? Number($("flMaliciousClient").value)
+      : null,
+    poison_rate: poisoning
+      ? Number($("flPoisonRate").value)
+      : 0,
+    disable_defense: !$("flDefenseEnabled").checked
+  };
+
+  try {
+    const response = await fetch("/api/fl/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || result.message || "Could not start FL run.");
+    }
+
+    flSelectedRound = 0;
+
+    $("flStepper").replaceChildren();
+    $("flDemo").textContent = "Waiting for the first training round...";
+    $("flClients").textContent = "Waiting for client information...";
+    $("flParticipation").textContent = "Run in progress...";
+    $("flSummary").textContent = "Run in progress...";
+    $("flRunStatus").textContent = "Starting...";
+    $("flRunMessage").textContent = "FL run started.";
+
+    flPolling = true;
+    await pollFlStatus();
+
+    if (flPolling) {
+      flPollTimer = setInterval(pollFlStatus, 1000);
+    }
+  } catch (err) {
+    $("flRunMessage").textContent = err.message;
+    button.disabled = false;
+  }
+}
+
+async function pollFlStatus() {
+  try {
+    const response = await fetch("/api/fl/status");
+    if (!response.ok) throw new Error("Could not read FL status.");
+
+    const data = await response.json();
+
+    if (!data.has_run) {
+      $("flRunStatus").textContent = "No run started";
+      flPolling = false;
+      clearInterval(flPollTimer);
+      $("flStartButton").disabled = false;
+      return;
+    }
+
+    renderFlEvents(data);
+
+    if (!data.running) {
+      flPolling = false;
+      clearInterval(flPollTimer);
+      $("flStartButton").disabled = false;
+
+      if (data.return_code !== 0) {
+        $("flRunMessage").textContent =
+          "The FL process ended with an error. Check the run log.";
+      } else {
+        $("flRunMessage").textContent = "";
+      }
+    }
+  } catch (err) {
+    $("flRunMessage").textContent = err.message;
+    flPolling = false;
+    clearInterval(flPollTimer);
+    $("flStartButton").disabled = false;
+  }
+}
+
+function resultTable(rows, columns) {
+  if (!rows || !rows.length) {
+    return "No saved results available.";
+  }
+
+  const table = el("table");
+  const thead = el("thead");
+  const headerRow = el("tr");
+
+  columns.forEach(([key, label]) => {
+    headerRow.appendChild(el("th", "", label));
+  });
+
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  const tbody = el("tbody");
+
+  rows.forEach(row => {
+    const tr = el("tr");
+
+    columns.forEach(([key]) => {
+      let value = row[key] ?? "-";
+
+      if (["Accuracy", "DDoS_Recall", "F1", "F1_Score",
+           "Jain_Fairness_Index"].includes(key)) {
+        value = (Number(value) * 100).toFixed(2) + "%";
+      }
+
+      if (["Total_Simulated_Energy", "Total_Simulated_Energy_Used"].includes(key)) {
+        value = Number(value).toFixed(2);
+      }
+
+      tr.appendChild(el("td", "", String(value)));
+    });
+
+    tbody.appendChild(tr);
+  });
+
+  table.appendChild(tbody);
+  return table;
+}
+
+async function loadResults() {
+  try {
+    const response = await fetch("/api/results");
+    if (!response.ok) throw new Error("Could not load saved results.");
+
+    const data = await response.json();
+
+    const latestSelection = {};
+    (data.selection || []).forEach(row => {
+      latestSelection[row.Selection_Mode] = row;
+    });
+
+    const selectionRows = ["standard", "energy", "balanced"]
+      .filter(mode => latestSelection[mode])
+      .map(mode => latestSelection[mode]);
+
+    $("selectionResults").replaceChildren(
+      resultTable(selectionRows, [
+        ["Selection_Mode", "Strategy"],
+        ["Accuracy", "Accuracy"],
+        ["Total_Simulated_Energy", "Energy Used"],
+        ["Jain_Fairness_Index", "Fairness"]
+      ])
+    );
+
+    $("energyResults").replaceChildren(
+      resultTable(selectionRows, [
+        ["Selection_Mode", "Strategy"],
+        ["Total_Simulated_Energy", "Energy Used"],
+        ["Client_1", "Client 1"],
+        ["Client_2", "Client 2"],
+        ["Client_3", "Client 3"],
+        ["Client_4", "Client 4"],
+        ["Client_5", "Client 5"]
+      ])
+    );
+
+    const poisonRows = ["Clean (defense enabled)",
+      "Poisoned (defense off)",
+      "Poisoned (defense enabled)"].map(configuration => {
+        const rows = (data.poisoning || [])
+          .filter(row => row.Configuration === configuration);
+
+        if (!rows.length) return null;
+
+        const average = key =>
+          rows.reduce((sum, row) => sum + Number(row[key]), 0) / rows.length;
+
+        return {
+          Configuration: configuration,
+          Accuracy: average("Accuracy"),
+          DDoS_Recall: average("DDoS_Recall"),
+          Defense_Decision: rows.map(row => row.Defense_Decision)
+            .join(", ")
+        };
+      }).filter(Boolean);
+
+    $("poisonResults").replaceChildren(
+      resultTable(poisonRows, [
+        ["Configuration", "Experiment"],
+        ["Accuracy", "Average Accuracy"],
+        ["Defense_Decision", "Round Decisions"]
+      ])
+    );
+    // Visual comparison charts
+    const charts = $("resultCharts");
+    charts.replaceChildren();
+
+    const chartItems = [
+      {
+        title: "Energy Used by Strategy",
+        key: "Total_Simulated_Energy",
+        suffix: ""
+      },
+      {
+        title: "Fairness Comparison",
+        key: "Jain_Fairness_Index",
+        suffix: "%"
+      }
+    ];
+
+    chartItems.forEach(item => {
+      const section = el("div", "dev");
+      section.appendChild(el("h4", "", item.title));
+
+      const maxValue = Math.max(
+        ...selectionRows.map(row => Number(row[item.key]) *
+          (item.suffix === "%" ? 100 : 1)),
+        1
+      );
+
+      selectionRows.forEach(row => {
+        const value = Number(row[item.key]) *
+          (item.suffix === "%" ? 100 : 1);
+
+        const label = el("div", "", row.Selection_Mode);
+        const amount = el("div", "flow-description",
+          value.toFixed(2) + item.suffix);
+
+        const track = el("div", "fl-energy-track");
+        const fill = el("div", "fl-energy-fill");
+        fill.style.width = (value / maxValue * 100) + "%";
+
+        track.appendChild(fill);
+        section.appendChild(label);
+        section.appendChild(amount);
+        section.appendChild(track);
+      });
+
+      charts.appendChild(section);
+    });
+
+    // Client participation comparison
+    const participationSection = el("div", "dev");
+    participationSection.appendChild(
+      el("h4", "", "Client Participation by Strategy")
+    );
+
+    selectionRows.forEach(row => {
+      const line = el("p", "", row.Selection_Mode + ": " +
+        [1, 2, 3, 4, 5].map(i =>
+          "C" + i + " = " + row["Client_" + i]
+        ).join(" | ")
+      );
+      participationSection.appendChild(line);
+    });
+
+    charts.appendChild(participationSection);
+
+  } catch (error) {
+    $("selectionResults").textContent = error.message;
+    $("energyResults").textContent = error.message;
+    $("poisonResults").textContent = error.message;
+  }
+}
+loadResults();
 async function tick(){
   try {
     const r = await fetch("/api/live");

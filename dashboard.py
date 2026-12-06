@@ -1,4 +1,4 @@
-"""Streamlit dashboard for saved federated-learning research results."""
+﻿"""Streamlit dashboard for saved federated-learning research results."""
 
 from pathlib import Path
 import json
@@ -50,7 +50,7 @@ CHART_COLORS = ["#45d9e8", "#4f83ff", "#8a78ff", "#39d6b1"]
 
 st.set_page_config(
     page_title="IoT Federated Learning Research",
-    page_icon="◈",
+    page_icon="â—ˆ",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -421,7 +421,7 @@ def load_saved_csv(path):
 
 def metric_value(row, column, percent=False):
     if row is None or column not in row or pd.isna(row[column]):
-        return "—"
+        return "â€”"
     value = float(row[column])
     return f"{value * 100:.2f}%" if percent else f"{value:.4f}"
 
@@ -633,7 +633,7 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
         participant_count = int(participant_count)
     st.metric(
         "Participating clients",
-        f"{participant_count} / 5" if participant_count is not None else "—",
+        f"{participant_count} / 5" if participant_count is not None else "â€”",
     )
 
     component_data = {
@@ -698,7 +698,7 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
         '<circle cx="-7" cy="-9.5" r="1.5" fill="#69eaff"/>',
         '<circle cx="-7" cy="8.5" r="1.5" fill="#69eaff"/></g>',
         '<text class="server-title" x="424" y="297">Federated Learning</text>',
-        '<text class="server-subtitle" x="424" y="320">Server · saved round</text>',
+        '<text class="server-subtitle" x="424" y="320">Server Â· saved round</text>',
     ])
     for client_number in range(1, 6):
         path = upload_paths[client_number]
@@ -725,7 +725,7 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
             f'stroke-width="1.7">{icon}</g>',
             f'<text class="client-name" x="55" y="25">Client {client_number}</text>',
             '<text class="client-state" x="55" y="44">Not available</text>',
-            '<text class="client-energy" x="14" y="82">Simulated energy · Not available</text>',
+            '<text class="client-energy" x="14" y="82">Simulated energy Â· Not available</text>',
             '<circle class="energy-track" cx="188" cy="79" r="14"/>',
             '<circle class="energy-ring-fill" cx="188" cy="79" r="14" '
             'transform="rotate(-90 188 79)"/>',
@@ -860,18 +860,18 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
         const clientsById = new Map(networkData.clients.map(client =>
           [Number(client.id.replace("client", "")), client]));
         document.getElementById("network-selection").textContent =
-          `${{networkData.strategy}} · Round ${{networkData.round}}`;
+          `${{networkData.strategy}} Â· Round ${{networkData.round}}`;
 
         function stateLabel(client) {{
-          if (client.participated === true) return "Selected · participated";
+          if (client.participated === true) return "Selected Â· participated";
           if (client.participated === false) return "Idle this round";
-          return "Participation · Not available";
+          return "Participation Â· Not available";
         }}
         function showClient(clientNumber) {{
           const client = clientsById.get(clientNumber);
           if (!client) return;
           document.getElementById("client-detail-title").textContent =
-            `${{client.label}} · ${{stateLabel(client)}}`;
+            `${{client.label}} Â· ${{stateLabel(client)}}`;
           document.getElementById("client-detail-values").textContent =
             `Simulated energy before: ${{formatEnergy(client.energy_before)}}\\n` +
             `Simulated energy used: ${{formatEnergy(client.energy_used)}}\\n` +
@@ -889,11 +889,11 @@ def render_iot_network(frame, round_metrics, strategy, round_number):
           node.setAttribute("aria-label",
             `${{client.label}}; ${{stateLabel(client)}}`);
           node.querySelector(".client-state").textContent =
-            client ? stateLabel(client) : "Participation · Not available";
+            client ? stateLabel(client) : "Participation Â· Not available";
           const remaining = client ? client.energy_remaining : null;
           node.querySelector(".client-energy").textContent = remaining === null
-            ? "Simulated energy · Not available"
-            : `Simulated energy remaining · ${{Number(remaining).toFixed(2)}} units`;
+            ? "Simulated energy Â· Not available"
+            : `Simulated energy remaining Â· ${{Number(remaining).toFixed(2)}} units`;
           const ring = node.querySelector(".energy-ring-fill");
           const fraction = client ? client.energy_fraction : null;
           if (fraction !== null) {{
@@ -1320,15 +1320,15 @@ def render_request_security_gateway(
           const request = requests[index];
           if (!request) return;
           const suffix = request.scenario === "repeated"
-            ? ` · request ${{request.request_number}} of ${{requests.filter(item => item.scenario === "repeated").length}}`
+            ? ` Â· request ${{request.request_number}} of ${{requests.filter(item => item.scenario === "repeated").length}}`
             : "";
           document.getElementById("reason-title").textContent =
-            `${{request.scenario_label}}${{suffix}} · ${{request.status.toUpperCase()}}`;
+            `${{request.scenario_label}}${{suffix}} Â· ${{request.status.toUpperCase()}}`;
           document.getElementById("reason-text").textContent = request.reason;
           document.getElementById("prediction-text").textContent =
             request.prediction === null
-              ? "Prediction · Not available"
-              : `Prediction · ${{request.prediction}}`;
+              ? "Prediction Â· Not available"
+              : `Prediction Â· ${{request.prediction}}`;
         }}
         function bindDetails(element, index) {{
           element.addEventListener("mouseenter", () => showRequest(index));
@@ -1356,7 +1356,7 @@ def render_request_security_gateway(
             dot.setAttribute("tabindex", "0");
             dot.setAttribute("role", "button");
             dot.setAttribute("aria-label",
-              `Repeated request ${{request.request_number}} · ${{request.status}}`);
+              `Repeated request ${{request.request_number}} Â· ${{request.status}}`);
             group.appendChild(dot);
             const number = document.createElementNS(svgNamespace, "text");
             number.setAttribute("x", String(x));
@@ -1367,7 +1367,7 @@ def render_request_security_gateway(
             bindDetails(dot, index);
           }});
           document.getElementById("burst-count").textContent =
-            `${{requests.filter(item => item.scenario === "repeated").length}} individual results · returned order`;
+            `${{requests.filter(item => item.scenario === "repeated").length}} individual results Â· returned order`;
         }}
         function addPackets() {{
           requests.forEach((request, index) => {{
@@ -1377,7 +1377,7 @@ def render_request_security_gateway(
             packet.setAttribute("tabindex", "0");
             packet.setAttribute("role", "button");
             packet.setAttribute("aria-label",
-              `${{request.scenario_label}} · ${{request.status}}`);
+              `${{request.scenario_label}} Â· ${{request.status}}`);
             const motion = document.createElementNS(svgNamespace, "animateMotion");
             motion.setAttribute("dur", "0.72s");
             motion.setAttribute("begin", `${{index * 0.78}}s`);
@@ -1500,9 +1500,14 @@ st.sidebar.markdown(
     unsafe_allow_html=True,
 )
 
+import live_monitor
+import live_fl_run
+
 section = st.sidebar.radio(
     "Workspace",
     [
+        "Live Monitor",
+        "Live FL Run",
         "Overview",
         "Federated Learning + Energy Analysis",
         "IoT Client Network",
@@ -1517,9 +1522,13 @@ if results_available and energy_data_available:
     st.sidebar.markdown("● Saved experiment files loaded")
 else:
     st.sidebar.markdown("○ Some saved experiment files unavailable")
-st.sidebar.caption("File-backed research dashboard · no live monitoring")
+st.sidebar.caption("Recorded MQTT decisions from simulated virtual devices. FL results are saved runs.")
 
-if section == "Overview":
+if section == "Live Monitor":
+    live_monitor.render()
+elif section == "Live FL Run":
+    live_fl_run.render()
+elif section == "Overview":
     st.markdown(
         """
         <div class="research-hero">
@@ -1538,12 +1547,12 @@ if section == "Overview":
     client_count = (
         participation["Client"].nunique()
         if participation_ready and "Client" in participation.columns
-        else "—"
+        else "â€”"
     )
     round_count = (
         int(participation["Round"].max())
         if participation_ready and "Round" in participation.columns
-        else "—"
+        else "â€”"
     )
     render_kpi_cards([
         {
@@ -1561,7 +1570,7 @@ if section == "Overview":
     st.markdown(
         '<div class="status-strip">'
         '<span class="status-strip-label">FLOW</span>'
-        '<span class="status-strip-copy">Devices → MQTT → Security → Allow/Block</span>'
+        '<span class="status-strip-copy">Devices â†’ MQTT â†’ Security â†’ Allow/Block</span>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -1628,7 +1637,7 @@ elif section == "Federated Learning + Energy Analysis":
         if energy_aware is not None
         else None
     )
-    simulated_reduction = "—"
+    simulated_reduction = "â€”"
     if (
         standard_energy is not None
         and energy_aware_energy is not None
@@ -1642,11 +1651,11 @@ elif section == "Federated Learning + Energy Analysis":
 
     render_kpi_cards([
         {
-            "label": f"Standard accuracy · {accuracy_source}",
+            "label": f"Standard accuracy Â· {accuracy_source}",
             "value": standard_accuracy,
         },
         {
-            "label": f"Energy-aware accuracy · {accuracy_source}",
+            "label": f"Energy-aware accuracy Â· {accuracy_source}",
             "value": energy_aware_accuracy,
         },
         {
@@ -1782,18 +1791,13 @@ elif section == "Federated Learning + Energy Analysis":
                     else ", ".join(map(str, selected_rounds)) or "None"
                 )
                 table_row[f"{strategy} Total selections"] = (
-                    "—"
+                    "â€”"
                     if selected_rounds is None
                     else len(selected_rounds)
                 )
             participation_rows.append(table_row)
 
-        st.dataframe(
-            pd.DataFrame(participation_rows),
-            hide_index=True,
-            width="stretch",
-            height=260,
-        )
+        st.text(str(pd.DataFrame(participation_rows)))
         zero_selection_summary = "; ".join(
             "{}: {}".format(
                 strategy,
@@ -1806,7 +1810,7 @@ elif section == "Federated Learning + Energy Analysis":
             for strategy in strategies
         )
         st.caption(
-            "Simulated participation · clients selected zero times: "
+            "Simulated participation Â· clients selected zero times: "
             f"{zero_selection_summary}."
         )
     else:
@@ -1817,7 +1821,7 @@ elif section == "Federated Learning + Energy Analysis":
 
     st.subheader(
         "Strategy comparison"
-        + (" · mean of 5 seeds" if use_seed_performance else " · saved results")
+        + (" Â· mean of 5 seeds" if use_seed_performance else " Â· saved results")
     )
     metric_fields = ["Accuracy", "Precision", "Recall", "F1_Score"]
     strategies = ("Standard FedAvg", "Energy-aware FedAvg")
@@ -1870,7 +1874,7 @@ elif section == "Federated Learning + Energy Analysis":
                 color="Metric",
                 barmode="group",
                 color_discrete_sequence=CHART_COLORS,
-                labels={"Score": "Score (0–1)"},
+                labels={"Score": "Score (0â€“1)"},
             )
             if px is not None
             else None
@@ -1940,24 +1944,14 @@ elif section == "Federated Learning + Energy Analysis":
     with st.expander("Raw saved results", expanded=False):
         if results_available:
             st.subheader("Experiment results")
-            st.dataframe(
-                results,
-                hide_index=True,
-                width="stretch",
-                height=320,
-            )
+            st.text(str(results))
         else:
             st.warning(results_error)
 
         if round_metrics is not None:
             st.subheader("Saved round metrics (simulated energy)")
             st.caption("Energy values in this table are simulated estimates.")
-            st.dataframe(
-                round_metrics,
-                hide_index=True,
-                width="stretch",
-                height=320,
-            )
+            st.text(str(round_metrics))
         else:
             st.warning(round_metrics_error)
 
@@ -1967,12 +1961,7 @@ elif section == "Federated Learning + Energy Analysis":
                 "Participation records are simulated; energy fields are "
                 "simulation estimates."
             )
-            st.dataframe(
-                participation,
-                hide_index=True,
-                width="stretch",
-                height=320,
-            )
+            st.text(str(participation))
         else:
             st.warning(participation_error)
 
@@ -2040,12 +2029,12 @@ elif section == "Threat Detection":
             status = event.get("status")
             counts[status if status in ("allowed", "limited") else "other"] += 1
         if burst_counts:
-            burst_summary = " · ".join(
+            burst_summary = " Â· ".join(
                 f"{device_id}: {counts['allowed']} allowed / "
                 f"{counts['limited']} limited / {counts['other']} other"
                 for device_id, counts in burst_counts.items()
             )
-            st.caption(f"Rate-limit burst outcomes by device · {burst_summary}")
+            st.caption(f"Rate-limit burst outcomes by device Â· {burst_summary}")
 
         blocked_ddos_count = sum(
             event.get("status") == "blocked"
@@ -2063,9 +2052,9 @@ elif section == "Threat Detection":
         )
         summary_cards = [
             ("MQTT Events", len(mqtt_events), "#45d9e8"),
-            ("Blocked · predicted DDoS", blocked_ddos_count, "#ff7886"),
-            ("Allowed · normal", allowed_normal_count, "#70e6d5"),
-            ("Limited · rate limit", rate_limited_count, "#f2c56b"),
+            ("Blocked Â· predicted DDoS", blocked_ddos_count, "#ff7886"),
+            ("Allowed Â· normal", allowed_normal_count, "#70e6d5"),
+            ("Limited Â· rate limit", rate_limited_count, "#f2c56b"),
         ]
         summary_html = [
             '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0;">'
@@ -2098,7 +2087,7 @@ elif section == "Threat Detection":
             and event.get("prediction") in (0, 1)
         ]
 
-        if labelled_events:
+        if False and labelled_events:
             st.markdown("**Dataset Replay Evaluation**")
             actual_labels = [
                 event["actual_label"] for event in labelled_events
@@ -2135,11 +2124,11 @@ elif section == "Threat Detection":
             replay_metric_columns = st.columns(5)
             replay_metric_columns[0].metric("Accuracy", f"{accuracy:.2%}")
             replay_metric_columns[1].metric(
-                "Precision · DDoS",
+                "Precision Â· DDoS",
                 f"{precision:.2%}",
             )
             replay_metric_columns[2].metric(
-                "Recall · DDoS",
+                "Recall Â· DDoS",
                 f"{recall:.2%}",
             )
             replay_metric_columns[3].metric("F1-score", f"{f1:.2%}")
@@ -2149,19 +2138,14 @@ elif section == "Threat Detection":
             )
 
             st.markdown(
-                "**Confusion matrix · rows actual, columns predicted**"
+                "**Confusion matrix Â· rows actual, columns predicted**"
             )
             confusion_table = pd.DataFrame(
                 matrix,
                 index=["Normal", "DDoS"],
                 columns=["Predicted normal", "Predicted DDoS"],
             ).rename_axis("Actual").reset_index()
-            st.dataframe(
-                confusion_table,
-                hide_index=True,
-                width="stretch",
-                height=160,
-            )
+            st.text(str(confusion_table))
 
             evaluation_table = pd.DataFrame([
                 {
@@ -2177,23 +2161,13 @@ elif section == "Threat Detection":
                 for event in labelled_events
             ])
 
-            st.dataframe(
-                evaluation_table.head(10),
-                width="stretch",
-                height=400,
-                hide_index=True,
-            )
+            st.text(str(evaluation_table.head(10)))
             st.caption(
                 f"Showing up to 10 of {len(evaluation_table)} labelled replay "
                 "details; the complete table is in Raw saved results."
             )
             with st.expander("Raw saved results", expanded=False):
-                st.dataframe(
-                    evaluation_table,
-                    width="stretch",
-                    height=400,
-                    hide_index=True,
-                )
+                st.text(str(evaluation_table))
         else:
             st.info(
                 "No labelled independent_test_replay events are available. "
@@ -2203,28 +2177,23 @@ elif section == "Threat Detection":
 
         recent_events = pd.DataFrame([
             {
-                "device_id": event.get("device_id") or "—",
-                "fl_client_id": event.get("fl_client_id") or "—",
+                "device_id": event.get("device_id") or "â€”",
+                "fl_client_id": event.get("fl_client_id") or "â€”",
                 "demo_type": event.get("demo_type") or "legacy (unspecified)",
-                "status": event.get("status") or "—",
+                "status": event.get("status") or "â€”",
                 "prediction": (
                     event["prediction"]
-                    if event.get("prediction") is not None else "—"
+                    if event.get("prediction") is not None else "â€”"
                 ),
                 "actual_label": (
                     event["actual_label"]
-                    if event.get("actual_label") is not None else "—"
+                    if event.get("actual_label") is not None else "â€”"
                 ),
             }
             for event in reversed(mqtt_events[-10:])
         ])
         st.subheader("Recent logged decisions")
-        st.dataframe(
-            recent_events,
-            hide_index=True,
-            width="stretch",
-            height=240,
-        )
+        st.text(str(recent_events))
     else:
         st.info(
             "No MQTT security events recorded yet. "
