@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT Security Console</title>
+<style>
+:root{
+  --paper:#eef2f5; --panel:#ffffff; --ink:#16202a; --muted:#5b6b7a; --line:#d5dde4;
+  --side:#1d3a4a; --side-ink:#d9e6ee; --accent:#0f766e;
+  --ok-bg:#dff3e6; --ok:#17673a; --bad-bg:#fbe0dd; --bad:#a3271b;
+  --lim-bg:#fdeccb; --lim:#8a5200; --off-bg:#e6ebef; --off:#4a5a68;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#10181f; --panel:#18232c; --ink:#e6eef4; --muted:#93a4b3; --line:#2a3946;
+    --side:#0b1218; --side-ink:#c5d3de; --accent:#4fd1c0;
+    --ok-bg:#12351f; --ok:#7fdca0; --bad-bg:#3d1b18; --bad:#ff9d94;
+    --lim-bg:#3a2a0e; --lim:#f3c36b; --off-bg:#243039; --off:#a9b8c4;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:var(--paper);color:var(--ink);display:flex;min-height:100vh}
+nav{width:230px;background:var(--side);color:var(--side-ink);padding:22px 14px;flex-shrink:0}
+nav h1{font-size:17px;margin:0 8px 4px;font-weight:600;color:#fff}
+nav p{font-size:12.5px;margin:0 8px 22px;opacity:.8;line-height:1.4}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;font-size:14px;padding:9px 10px;border-radius:6px;cursor:pointer}
+nav button:hover{background:rgba(255,255,255,.08)}
+nav button.on{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+nav button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+main{flex:1;padding:26px 30px;min-width:0}
+h2{font-size:22px;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);font-size:13.5px;margin:0 0 20px}
+.view{display:none}.view.on{display:block}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.count{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.count b{display:block;font-size:26px;font-weight:600;margin-top:2px}
+.count span{font-size:13px;color:var(--muted)}
+h3{font-size:15px;margin:0 0 10px;font-weight:600}
+.devices{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:24px}
+.dev{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--off);border-radius:8px;padding:12px 14px}
+.dev.allowed{border-left-color:var(--ok)}.dev.blocked{border-left-color:var(--bad)}.dev.limited{border-left-color:var(--lim)}
+.dev .name{font-weight:600;font-size:14px;word-break:break-all}
+.dev .why{font-size:12.5px;color:var(--muted);margin:6px 0;min-height:32px}
+.dev .tally{font-size:12.5px;color:var(--muted)}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:10px;background:var(--off-bg);color:var(--off)}
+.pill.allowed{background:var(--ok-bg);color:var(--ok)}.pill.blocked{background:var(--bad-bg);color:var(--bad)}.pill.limited{background:var(--lim-bg);color:var(--lim)}
+.tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:12.5px}
+tr:last-child td{border-bottom:0}
+td.why{white-space:normal;min-width:220px}
+.empty{padding:18px;color:var(--muted);font-size:14px}
+.note{margin-top:14px;font-size:12.5px;color:var(--muted)}
+.soon{background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:22px;color:var(--muted);max-width:560px}
+@media (max-width:760px){body{flex-direction:column}nav{width:100%}.counts{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<nav>
+  <h1>IoT Security Console</h1>
+  <p>Simulated virtual devices, MQTT and federated learning.</p>
+  <button class="on" data-view="monitor">Live Monitor</button>
+  <button data-view="fl">Live FL Run</button>
+  <button data-view="results">Results</button>
+  <button data-view="how">How it works</button>
+</nav>
+<main>
+  <section id="monitor" class="view on">
+    <h2>Live Monitor</h2>
+    <p class="sub">Recorded MQTT decisions from simulated virtual devices. <span id="state">Connecting...</span></p>
+    <div class="counts">
+      <div class="count"><span>Allowed</span><b id="c-allowed">0</b></div>
+      <div class="count"><span>Blocked</span><b id="c-blocked">0</b></div>
+      <div class="count"><span>Rate limited</span><b id="c-limited">0</b></div>
+      <div class="count"><span>Invalid</span><b id="c-invalid">0</b></div>
+    </div>
+    <h3>Devices</h3>
+    <div id="devices" class="devices"></div>
+    <h3>Latest decisions</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Time</th><th>Device</th><th>Decision</th><th>Reason</th><th>Demo</th></tr></thead>
+        <tbody id="feed"></tbody>
+      </table>
+    </div>
+    <p class="note">Counts cover the whole log file, which may include earlier test runs.</p>
+  </section>
+
+  <section id="fl" class="view"><h2>Live FL Run</h2><div class="soon">Coming in Step 3: choose a selection mode, switch the poisoned client on, and watch each round.</div></section>
+  <section id="results" class="view"><h2>Results</h2><div class="soon">Coming in Step 4: the saved comparison of Standard, Energy-only and Balanced selection.</div></section>
+  <section id="how" class="view"><h2>How it works</h2><div class="soon">Coming in Step 4: the system diagram and the limitations.</div></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+function pill(status){ return el("span", "pill " + (status || ""), status || "none"); }
+function stamp(t){
+  if (!t) return "-";
+  const d = new Date(t);
+  return isNaN(d) ? String(t) : d.toLocaleTimeString();
+}
+
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === b.dataset.view));
+}));
+
+function render(d){
+  if (!d.log_found){
+    $("state").textContent = "No event log found yet. Start the receiver and send a message.";
+  }
+  ["allowed","blocked","limited","invalid"].forEach(k => $("c-" + k).textContent = (d.counts && d.counts[k]) || 0);
+
+  const box = $("devices");
+  box.replaceChildren();
+  if (!d.devices.length) box.appendChild(el("div", "empty", "No devices have sent a message yet."));
+  d.devices.forEach(v => {
+    const c = el("div", "dev " + (v.last_status || ""));
+    c.appendChild(el("div", "name", v.device_id));
+    const row = el("div"); row.appendChild(pill(v.last_status)); c.appendChild(row);
+    c.appendChild(el("div", "why", v.last_reason || ""));
+    c.appendChild(el("div", "tally", v.allowed + " allowed, " + v.blocked + " blocked, " + v.limited + " limited, " + v.invalid + " invalid"));
+    box.appendChild(c);
+  });
+
+  const body = $("feed");
+  body.replaceChildren();
+  if (!d.latest.length){
+    const tr = el("tr"); const td = el("td", "empty", "Nothing logged yet."); td.colSpan = 5; tr.appendChild(td); body.appendChild(tr);
+  }
+  d.latest.forEach(e => {
+    const tr = el("tr");
+    tr.appendChild(el("td", "", stamp(e.time)));
+    tr.appendChild(el("td", "", e.device_id || "-"));
+    const s = el("td"); s.appendChild(pill(e.status)); tr.appendChild(s);
+    tr.appendChild(el("td", "why", e.reason || "-"));
+    tr.appendChild(el("td", "", e.demo_type || "-"));
+    body.appendChild(tr);
+  });
+}
+
+async function tick(){
+  try {
+    const r = await fetch("/api/live");
+    render(await r.json());
+    if ($("state").textContent.indexOf("No event log") !== 0) $("state").textContent = "Updated " + new Date().toLocaleTimeString() + ".";
+  } catch (err) {
+    $("state").textContent = "Cannot reach the dashboard server. Is app.py running?";
+  }
+}
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
