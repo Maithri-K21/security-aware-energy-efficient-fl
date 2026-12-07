@@ -107,30 +107,36 @@ td.why{white-space:normal;min-width:220px}
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 4px;
+  flex-wrap: nowrap;
   padding: 12px 0;
 }
 
 .flow-node {
   position: relative;
-  flex: 1;
-  min-width: 105px;
+  flex: 1 1 0;
+  min-width: 0;
   text-align: center;
-  padding: 12px 8px;
+  padding: 10px 4px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
+}
+.flow-node.active {
+  border: 2px solid #22c55e;
+  background: rgba(34, 197, 94, 0.12);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.25);
+  transition: all 0.2s ease;
 }
 
 .flow-arrow {
+  flex: 0 0 auto;
   color: var(--muted);
-  font-size: 18px;
+  font-size: 14px;
 }
-
 .flow-packet {
   position: absolute;
   z-index: 2;
@@ -297,6 +303,741 @@ td.why{white-space:normal;min-width:220px}
   opacity: 0.6;
   cursor: not-allowed;
 }
+/* Live federated training flow */
+.training-flow {
+  margin: 16px 0;
+}
+
+.training-flow-track {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+  padding: 16px;
+}
+.training-packet {
+  position: absolute;
+  z-index: 5;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 9px #22c55e;
+  pointer-events: none;
+  left: var(--start-x);
+  top: var(--start-y);
+  transform: translate(-50%, -50%);
+  animation: trainingPacketMove 1.2s ease-in-out forwards;
+}
+
+@keyframes trainingPacketMove {
+  to {
+    left: var(--end-x);
+    top: var(--end-y);
+    opacity: 0;
+  }
+}
+
+
+.training-clients {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.training-clients .flow-node,
+.training-stage .flow-node {
+  padding: 12px 8px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.training-clients .flow-node.selected {
+  border: 2px solid var(--ok);
+}
+
+.training-clients .flow-node.malicious {
+  outline: 2px solid var(--bad);
+  outline-offset: 2px;
+}
+
+.training-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.training-stage .flow-arrow {
+  text-align: center;
+}
+.training-stage .flow-node.active {
+  border: 2px solid #22c55e;
+  background: rgba(34, 197, 94, 0.12);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.25);
+  transition: all 0.3s ease;
+}
+@media (max-width: 650px) {
+  .training-flow-track {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* IoT Security Architecture */
+.iot-architecture {
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.architecture-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.section-tag {
+  color: var(--ok);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.architecture-heading h3 {
+  margin: 8px 0;
+  font-size: 21px;
+}
+
+.architecture-status {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ok);
+  border: 1px solid var(--ok);
+  border-radius: 20px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.iot-pipeline {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.iot-stage {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  text-align: center;
+  padding: 18px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: border-color .2s, transform .2s;
+}
+
+.iot-stage:hover {
+  border-color: var(--ok);
+  transform: translateY(-3px);
+}
+
+.stage-number {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  font-size: 9px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.stage-icon {
+  font-size: 25px;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.iot-stage strong {
+  font-size: 12px;
+}
+
+.iot-stage small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.security-stage {
+  border-color: rgba(245, 158, 11, .55);
+}
+
+.security-stage .stage-icon {
+  color: #f59e0b;
+}
+
+.decision-stage {
+  border-color: rgba(34, 197, 94, .5);
+}
+
+.pipeline-arrow {
+  align-self: center;
+  color: var(--muted);
+  font-size: 18px;
+  flex: 0 0 auto;
+}
+
+.iot-outcomes {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.outcome {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.outcome.allowed { color: #22c55e; }
+.outcome.blocked { color: #ef4444; }
+.outcome.limited { color: #f59e0b; }
+
+@media(max-width: 850px) {
+  .iot-pipeline {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pipeline-arrow {
+    display: none;
+  }
+}
+
+@media(max-width: 500px) {
+  .iot-pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .architecture-heading {
+    flex-direction: column;
+  }
+}
+
+/* Federated Learning Architecture */
+.fl-architecture {
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.fl-architecture-grid {
+  display: grid;
+  grid-template-columns: 1.1fr auto 1fr;
+  align-items: center;
+  gap: 22px;
+  margin-top: 24px;
+}
+
+.fl-zone-title {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  margin-bottom: 12px;
+}
+
+.fl-client-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fl-client-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 16px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  transition: border-color .2s, transform .2s;
+}
+
+.fl-client-card:hover {
+  border-color: var(--ok);
+  transform: translateY(-3px);
+}
+
+.fl-client-icon {
+  font-size: 23px;
+  color: var(--ok);
+}
+
+.fl-client-card strong {
+  font-size: 12px;
+}
+
+.fl-client-card small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.fl-zone-note {
+  margin: 12px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.fl-connection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.fl-connection-line {
+  font-size: 28px;
+  color: var(--ok);
+}
+
+.fl-connection small {
+  font-size: 9px;
+}
+
+.fl-server-zone {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fl-server-stage,
+.fl-global-model {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 15px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card, var(--panel));
+}
+
+.fl-server-icon,
+.fl-global-icon {
+  font-size: 23px;
+  color: #f59e0b;
+}
+
+.fl-server-stage strong,
+.fl-global-model strong {
+  font-size: 12px;
+}
+
+.fl-server-stage small,
+.fl-global-model small {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.fl-server-arrow {
+  text-align: center;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.fl-global-model {
+  border-color: rgba(34, 197, 94, .55);
+  background: rgba(34, 197, 94, .07);
+}
+
+.fl-global-icon {
+  color: var(--ok);
+}
+
+.fl-privacy-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.fl-privacy-note > span {
+  font-size: 21px;
+}
+
+.fl-privacy-note div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fl-privacy-note strong {
+  font-size: 12px;
+}
+
+.fl-privacy-note small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+@media(max-width: 700px) {
+  .fl-architecture-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .fl-connection-line {
+    transform: rotate(90deg);
+  }
+
+  .fl-connection {
+    gap: 4px;
+  }
+
+  .fl-client-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Client Selection Strategy Cards */
+.selection-architecture {
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.strategy-card {
+  display: flex;
+  flex-direction: column;
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  transition: transform .2s, border-color .2s;
+}
+
+.strategy-card:hover {
+  transform: translateY(-4px);
+}
+
+.standard-strategy:hover {
+  border-color: #60a5fa;
+}
+
+.energy-strategy:hover {
+  border-color: #f59e0b;
+}
+
+.balanced-strategy {
+  border-color: rgba(34, 197, 94, .45);
+}
+
+.balanced-strategy:hover {
+  border-color: #22c55e;
+}
+
+.strategy-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.strategy-icon {
+  font-size: 25px;
+  color: var(--ok);
+}
+
+.standard-strategy .strategy-icon {
+  color: #60a5fa;
+}
+
+.energy-strategy .strategy-icon {
+  color: #f59e0b;
+}
+
+.strategy-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.balanced-strategy .strategy-label {
+  color: var(--ok);
+}
+
+.strategy-card h4 {
+  font-size: 16px;
+  margin: 0 0 9px;
+}
+
+.strategy-card p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  min-height: 58px;
+  margin: 0;
+}
+
+.strategy-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 16px 0;
+}
+
+.strategy-card > strong {
+  font-size: 11px;
+  margin-bottom: 7px;
+}
+
+.strategy-card > small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.strategy-footer {
+  margin-top: auto;
+  padding-top: 17px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ok);
+}
+
+@media(max-width: 700px) {
+  .strategy-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .strategy-card p {
+    min-height: 0;
+  }
+}
+
+/* Security and Poisoning Defense */
+.defense-architecture {
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.defense-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1.2fr;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.defense-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.defense-input {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.defense-symbol {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.normal-input .defense-symbol {
+  color: #22c55e;
+  background: rgba(34, 197, 94, .12);
+}
+
+.malicious-input .defense-symbol {
+  color: #ef4444;
+  background: rgba(239, 68, 68, .12);
+}
+
+.defense-input div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.defense-input strong {
+  font-size: 11px;
+}
+
+.defense-input small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.defense-arrow {
+  color: var(--muted);
+  font-size: 23px;
+}
+
+.defense-check {
+  min-height: 145px;
+  padding: 18px 10px;
+  border: 1px solid rgba(245, 158, 11, .55);
+  border-radius: 12px;
+  background: rgba(245, 158, 11, .06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.defense-shield {
+  font-size: 31px;
+  color: #f59e0b;
+}
+
+.defense-check strong {
+  font-size: 12px;
+}
+
+.defense-check small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.defense-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.defense-result {
+  min-height: 88px;
+  padding: 11px 7px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.defense-result > span {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.defense-result strong {
+  font-size: 11px;
+}
+
+.defense-result small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.defense-result.accepted > span { color: #22c55e; }
+.defense-result.flagged > span { color: #f59e0b; }
+.defense-result.reduced > span { color: #60a5fa; }
+.defense-result.rejected > span { color: #ef4444; }
+
+.defense-footer {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 22px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.defense-footer > span {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ok);
+}
+
+.defense-footer div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.defense-footer strong {
+  font-size: 12px;
+}
+
+.defense-footer small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+@media(max-width: 750px) {
+  .defense-flow {
+    grid-template-columns: 1fr;
+  }
+
+  .defense-arrow {
+    text-align: center;
+    transform: rotate(90deg);
+  }
+
+  .defense-check {
+    min-height: 110px;
+  }
+}
 
 </style>
 </head>
@@ -414,7 +1155,32 @@ td.why{white-space:normal;min-width:220px}
     <div class="fl-step">Round 4</div>
     <div class="fl-step">Round 5</div>
   </div>
+  <div class="dev training-flow">
+    <h3>Live Training Flow</h3>
+    <p class="note">Simulated visualization of actual model updates.</p>
 
+    <div id="trainingFlow" class="training-flow-track">
+      <div class="training-clients" id="trainingClients">
+        <div class="flow-node">Client 1</div>
+        <div class="flow-node">Client 2</div>
+        <div class="flow-node">Client 3</div>
+        <div class="flow-node">Client 4</div>
+        <div class="flow-node">Client 5</div>
+      </div>
+
+      <div class="training-stage">
+        <div class="flow-node">Security Defense</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node">FedAvg Aggregation</div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node">Global Model</div>
+      </div>
+    </div>
+
+    <p id="trainingFlowStatus" class="note">
+      Start an FL run to visualize model updates.
+    </p>
+  </div>
   <div id="flDemo" class="empty">
     Start an FL run to see the demonstration.
   </div>
@@ -478,75 +1244,315 @@ td.why{white-space:normal;min-width:220px}
     This project combines IoT traffic security with privacy-preserving
     federated learning and energy-aware client selection.
   </div>
-  <div class="dev">
-    <h3>1. IoT Security Flow</h3>
-    <p class="flow-description">
-      IoT devices send telemetry messages. The Python receiver checks
-      each message and applies security rules before recording the result.
-    </p>
 
-    <div class="flow-container">
-      <div class="flow-step">IoT Devices<small>Normal and DDoS traffic</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">MQTT Broker<small>Mosquitto</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">Python Receiver<small>Receives messages</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">Security Checks<small>Validation and rate limiting</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">Decision and Log<small>Allow, block or limit</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">Dashboard<small>Displays events</small></div>
+<div class="dev iot-architecture">
+  <div class="architecture-heading">
+    <div>
+      <span class="section-tag">01 / TRAFFIC PROTECTION</span>
+      <h3>IoT Security Pipeline</h3>
+      <p class="flow-description">
+        Every incoming device message passes through the security
+        pipeline before a decision is recorded.
+      </p>
+    </div>
+    <span class="architecture-status">LIVE ARCHITECTURE</span>
+  </div>
+
+  <div class="iot-pipeline">
+    <div class="iot-stage">
+      <span class="stage-number">01</span>
+      <div class="stage-icon">⌁</div>
+      <strong>IoT Devices</strong>
+      <small>Normal & DDoS traffic</small>
+    </div>
+
+    <span class="pipeline-arrow">→</span>
+
+    <div class="iot-stage">
+      <span class="stage-number">02</span>
+      <div class="stage-icon">⇄</div>
+      <strong>MQTT Broker</strong>
+      <small>Mosquitto</small>
+    </div>
+
+    <span class="pipeline-arrow">→</span>
+
+    <div class="iot-stage">
+      <span class="stage-number">03</span>
+      <div class="stage-icon">⌘</div>
+      <strong>Python Receiver</strong>
+      <small>Message handling</small>
+    </div>
+
+    <span class="pipeline-arrow">→</span>
+
+    <div class="iot-stage security-stage">
+      <span class="stage-number">04</span>
+      <div class="stage-icon">◇</div>
+      <strong>Security Engine</strong>
+      <small>Validation & rate limiting</small>
+    </div>
+
+    <span class="pipeline-arrow">→</span>
+
+    <div class="iot-stage decision-stage">
+      <span class="stage-number">05</span>
+      <div class="stage-icon">✓</div>
+      <strong>Decision</strong>
+      <small>Allow · Block · Limit</small>
+    </div>
+
+    <span class="pipeline-arrow">→</span>
+
+    <div class="iot-stage">
+      <span class="stage-number">06</span>
+      <div class="stage-icon">▦</div>
+      <strong>Dashboard</strong>
+      <small>Event monitoring</small>
     </div>
   </div>
-  <div class="dev">
-    <h3>2. Federated Learning Flow</h3>
-    <p class="flow-description">
-      Five clients train their models locally using their own data.
-      Model updates are checked before aggregation into a global model.
-    </p>
-    <div class="flow-container">
-      <div class="flow-step">Five IoT Clients<small>Separate local datasets</small></div>
-<span class="flow-arrow">&rarr;</span>
-<div class="flow-step">Client Selection<small>Select participating clients</small></div>
-<span class="flow-arrow">&rarr;</span>
-<div class="flow-step">Local Training<small>Train on local data</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">Model Updates<small>Share parameters, not raw data</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">Security Defense<small>Check and adjust updates</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">FedAvg<small>Aggregate updates</small></div>
-      <span class="flow-arrow">→</span>
-      <div class="flow-step">Global Model<small>Updated detection model</small></div>
+
+  <div class="iot-outcomes">
+    <span class="outcome allowed">● Allowed traffic</span>
+    <span class="outcome blocked">● Blocked traffic</span>
+    <span class="outcome limited">● Rate-limited traffic</span>
+  </div>
+</div>
+
+  </div>
+
+<div class="dev fl-architecture">
+  <div class="architecture-heading">
+    <div>
+      <span class="section-tag">02 / PRIVACY-PRESERVING AI</span>
+      <h3>Federated Learning Architecture</h3>
+      <p class="flow-description">
+        Multiple IoT clients learn locally. Only model updates are
+        shared with the server to build an improved global model.
+      </p>
+    </div>
+    <span class="architecture-status">5 PARTICIPATING CLIENTS</span>
+  </div>
+
+  <div class="fl-architecture-grid">
+
+    <div class="fl-client-zone">
+      <div class="fl-zone-title">CLIENT NETWORK</div>
+      <div class="fl-client-grid">
+        <div class="fl-client-card">
+          <span class="fl-client-icon">▣</span>
+          <strong>Client 1</strong>
+          <small>Local dataset</small>
+        </div>
+        <div class="fl-client-card">
+          <span class="fl-client-icon">▣</span>
+          <strong>Client 2</strong>
+          <small>Local dataset</small>
+        </div>
+        <div class="fl-client-card">
+          <span class="fl-client-icon">▣</span>
+          <strong>Client 3</strong>
+          <small>Local dataset</small>
+        </div>
+        <div class="fl-client-card">
+          <span class="fl-client-icon">▣</span>
+          <strong>Client 4</strong>
+          <small>Local dataset</small>
+        </div>
+        <div class="fl-client-card">
+          <span class="fl-client-icon">▣</span>
+          <strong>Client 5</strong>
+          <small>Local dataset</small>
+        </div>
+      </div>
+      <p class="fl-zone-note">Training data stays with each client</p>
+    </div>
+
+    <div class="fl-connection">
+      <span>Model updates</span>
+      <div class="fl-connection-line">→</div>
+      <small>Parameters only</small>
+    </div>
+
+    <div class="fl-server-zone">
+      <div class="fl-zone-title">CENTRAL SERVER</div>
+
+      <div class="fl-server-stage">
+        <span class="fl-server-icon">◇</span>
+        <strong>Security Defense</strong>
+        <small>Check client updates</small>
+      </div>
+
+      <div class="fl-server-arrow">↓</div>
+
+      <div class="fl-server-stage">
+        <span class="fl-server-icon">∑</span>
+        <strong>FedAvg Aggregation</strong>
+        <small>Combine accepted updates</small>
+      </div>
+
+      <div class="fl-server-arrow">↓</div>
+
+      <div class="fl-global-model">
+        <span class="fl-global-icon">✧</span>
+        <strong>Global Model</strong>
+        <small>Updated detection model</small>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="fl-privacy-note">
+    <span>🔒</span>
+    <div>
+      <strong>Privacy-preserving learning</strong>
+      <small>Raw client training data is not sent to the central server.</small>
     </div>
   </div>
-  <div class="dev">
-    <h3>3. Client Selection Strategies</h3>
-    <ul>
-      <li><strong>Standard:</strong> All available clients participate in every round.</li>
-      <li><strong>Energy-only:</strong> Clients are selected based on available energy.</li>
-      <li><strong>Balanced:</strong> Selection considers energy, data and participation fairness.</li>
-    </ul>
+</div>
+</section>
+
+<div class="dev selection-architecture">
+  <div class="architecture-heading">
+    <div>
+      <span class="section-tag">03 / ENERGY-AWARE OPTIMIZATION</span>
+      <h3>Client Selection Strategies</h3>
+      <p class="flow-description">
+        Different strategies decide which IoT clients participate
+        in each federated learning round.
+      </p>
+    </div>
   </div>
-  <div class="dev">
-    <h3>4. Security and Poisoning Defense</h3>
-    <ul>
-      <li>A simulated malicious client can send poisoned model updates.</li>
-      <li>The defense checks update properties and can accept, flag, reduce or reject updates.</li>
-      <li>Poisoning experiments compare defense enabled and disabled.</li>
-    </ul>
+
+  <div class="strategy-grid">
+
+    <div class="strategy-card standard-strategy">
+      <div class="strategy-top">
+        <span class="strategy-icon">▦</span>
+        <span class="strategy-label">BASELINE</span>
+      </div>
+      <h4>Standard Selection</h4>
+      <p>All available clients participate in every training round.</p>
+      <div class="strategy-divider"></div>
+      <strong>How it works</strong>
+      <small>Uses all five clients without energy-based selection.</small>
+      <div class="strategy-footer">Full participation</div>
+    </div>
+
+    <div class="strategy-card energy-strategy">
+      <div class="strategy-top">
+        <span class="strategy-icon">ϟ</span>
+        <span class="strategy-label">ENERGY FOCUSED</span>
+      </div>
+      <h4>Energy-only Selection</h4>
+      <p>Clients are selected according to their available energy.</p>
+      <div class="strategy-divider"></div>
+      <strong>How it works</strong>
+      <small>Prioritizes clients with higher remaining energy.</small>
+      <div class="strategy-footer">Energy-based participation</div>
+    </div>
+
+    <div class="strategy-card balanced-strategy">
+      <div class="strategy-top">
+        <span class="strategy-icon">◎</span>
+        <span class="strategy-label">PROPOSED APPROACH</span>
+      </div>
+      <h4>Balanced Selection</h4>
+      <p>Considers energy, data and participation fairness.</p>
+      <div class="strategy-divider"></div>
+      <strong>How it works</strong>
+      <small>Balances resource availability with client participation.</small>
+      <div class="strategy-footer">Balanced participation</div>
+    </div>
+
   </div>
-  <div class="dev">
-    <h3>5. Project Limitations</h3>
-    <ul>
-      <li>Energy consumption is simulated, not measured on physical devices.</li>
-      <li>IoT devices are virtual simulations.</li>
-      <li>MQTT blocking is performed by the Python application, not directly by the broker.</li>
-      <li>Model-update defense reduces suspicious updates but does not guarantee detection of every attack.</li>
-      <li>High test accuracy does not guarantee identical performance in a real-world IoT deployment.</li>
-    </ul>
+</div>
+
+
+<div class="dev defense-architecture">
+  <div class="architecture-heading">
+    <div>
+      <span class="section-tag">04 / MODEL-UPDATE PROTECTION</span>
+      <h3>Security & Poisoning Defense</h3>
+      <p class="flow-description">
+        Model updates are inspected before aggregation to reduce
+        the influence of suspicious or manipulated contributions.
+      </p>
+    </div>
+    <span class="architecture-status">DEFENSE LAYER</span>
   </div>
+
+  <div class="defense-flow">
+
+    <div class="defense-inputs">
+      <div class="defense-input normal-input">
+        <span class="defense-symbol">✓</span>
+        <div>
+          <strong>Normal Update</strong>
+          <small>Client model parameters</small>
+        </div>
+      </div>
+
+      <div class="defense-input malicious-input">
+        <span class="defense-symbol">!</span>
+        <div>
+          <strong>Potentially Poisoned Update</strong>
+          <small>Simulated malicious contribution</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="defense-arrow">→</div>
+
+    <div class="defense-check">
+      <span class="defense-shield">◇</span>
+      <strong>Model-Update Defense</strong>
+      <small>Norm checking · Clipping · Direction checking</small>
+    </div>
+
+    <div class="defense-arrow">→</div>
+
+    <div class="defense-results">
+      <div class="defense-result accepted">
+        <span>✓</span>
+        <strong>Accepted</strong>
+        <small>Update allowed</small>
+      </div>
+
+      <div class="defense-result flagged">
+        <span>!</span>
+        <strong>Flagged</strong>
+        <small>Suspicious update</small>
+      </div>
+
+      <div class="defense-result reduced">
+        <span>↓</span>
+        <strong>Reduced</strong>
+        <small>Update contribution limited</small>
+      </div>
+
+      <div class="defense-result rejected">
+        <span>×</span>
+        <strong>Rejected</strong>
+        <small>Update not accepted</small>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="defense-footer">
+    <span>01</span>
+    <div>
+      <strong>Poisoning Experiment</strong>
+      <small>
+        Compare federated learning runs with defense enabled
+        and disabled to evaluate its effect.
+      </small>
+    </div>
+  </div>
+</div>
+
+
 </section>
 </main>
 <script>
@@ -572,11 +1578,34 @@ let trafficInitialized = false;
 function animateTrafficEvent(event) {
   const track = $("trafficFlow");
   if (!track) return;
+
+  const nodes = track.querySelectorAll(".flow-node");
+  if (nodes.length !== 5) return;
+
+  nodes.forEach(node => node.classList.remove("active"));
+
   const packet = el("span", "flow-packet " + event.status);
   packet.setAttribute("aria-hidden", "true");
   track.appendChild(packet);
-  packet.addEventListener("animationend", () => packet.remove(), { once: true });
-  setTimeout(() => packet.remove(), 1600);
+
+  const stageDelay = 350;
+
+  nodes.forEach((node, index) => {
+    setTimeout(() => {
+      nodes.forEach(n => n.classList.remove("active"));
+      node.classList.add("active");
+    }, index * stageDelay);
+  });
+
+  packet.addEventListener("animationend", () => {
+    packet.remove();
+    nodes.forEach(node => node.classList.remove("active"));
+  }, { once: true });
+
+  setTimeout(() => {
+    packet.remove();
+    nodes.forEach(node => node.classList.remove("active"));
+  }, 1600);
 }
 function updateTrafficFlow(events) {
   if (!Array.isArray(events)) return;
@@ -659,7 +1688,93 @@ function flLine(container, label, value) {
 
 let flSelectedRound = 0;
 let flDemoData = null;
+let trainingStageAnimationKey = "";
 
+function animateTrainingStages(round, selected) {
+  const flow = $("trainingFlow");
+  if (!flow) return;
+
+  const stages = flow.querySelectorAll(
+    ".training-stage .flow-node"
+  );
+
+  if (stages.length !== 3) return;
+
+  const key = round.round + "|" + selected.join(",");
+  if (key === trainingStageAnimationKey) return;
+
+  trainingStageAnimationKey = key;
+
+  stages.forEach(stage => stage.classList.remove("active"));
+
+  const packetDuration =
+    1200 + Math.max(0, selected.length - 1) * 250 + 150;
+
+  setTimeout(() => {
+    if (trainingStageAnimationKey !== key) return;
+    stages[0].classList.add("active");
+
+    setTimeout(() => {
+      if (trainingStageAnimationKey !== key) return;
+      stages[1].classList.add("active");
+
+      setTimeout(() => {
+        if (trainingStageAnimationKey !== key) return;
+        stages[2].classList.add("active");
+      }, 850);
+
+    }, 850);
+
+  }, packetDuration);
+}
+function animateTrainingPackets(selected) {
+  const flow = $("trainingFlow");
+  const clients = $("trainingClients");
+
+  if (!flow || !clients || !Array.isArray(selected)) return;
+
+  const defense = flow.querySelector(".training-stage .flow-node");
+  if (!defense) return;
+
+  selected.forEach((clientNumber, index) => {
+    setTimeout(() => {
+      const client = clients.children[clientNumber - 1];
+      if (!client) return;
+
+      const flowRect = flow.getBoundingClientRect();
+      const clientRect = client.getBoundingClientRect();
+      const defenseRect = defense.getBoundingClientRect();
+
+      const startX =
+        clientRect.left + clientRect.width / 2 - flowRect.left;
+      const startY =
+        clientRect.top + clientRect.height / 2 - flowRect.top;
+
+      const endX =
+        defenseRect.left + defenseRect.width / 2 - flowRect.left;
+      const endY =
+        defenseRect.top + defenseRect.height / 2 - flowRect.top;
+
+      const packet = el("span", "training-packet");
+      packet.setAttribute("aria-hidden", "true");
+
+      packet.style.setProperty("--start-x", startX + "px");
+      packet.style.setProperty("--start-y", startY + "px");
+      packet.style.setProperty("--end-x", endX + "px");
+      packet.style.setProperty("--end-y", endY + "px");
+
+      flow.appendChild(packet);
+
+      packet.addEventListener(
+        "animationend",
+        () => packet.remove(),
+        { once: true }
+      );
+
+      setTimeout(() => packet.remove(), 1400);
+    }, index * 250);
+  });
+}
 function renderFlEvents(data) {
   flDemoData = data;
 
@@ -709,6 +1824,27 @@ function renderFlEvents(data) {
     const round = rounds[flSelectedRound];
     const selected = round.selected || [];
 
+    const flowClients = $("trainingClients");
+    if (flowClients) {
+      Array.from(flowClients.children).forEach((node, index) => {
+        const clientNumber = index + 1;
+        const isSelected = selected.includes(clientNumber);
+        const isMalicious =
+          Number(round.malicious_client ?? start.malicious_client) === clientNumber;
+
+        node.classList.toggle("selected", isSelected);
+        node.classList.toggle("malicious", isMalicious);
+
+        node.textContent = "Client " + clientNumber +
+      (isSelected ? " - Sending update" : " - Not selected");
+  });
+}
+// Animate model updates from participating clients.
+animateTrainingPackets(selected);
+animateTrainingStages(round, selected);
+$("trainingFlowStatus").textContent =
+  "Round " + round.round + ": " +
+  selected.length + " clients sending model updates.";
     demo.appendChild(el("h3", "", "Round " + round.round));
 
     flLine(

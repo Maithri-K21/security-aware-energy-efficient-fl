@@ -1001,7 +1001,6 @@ def main():
 
         if live_log_path.parent != run_dir:
             raise ValueError("--live-log must be a filename, not a path.")
-        
     poisoning_results_path = args.poisoning_results.resolve()
     multi_seed_results_path = args.multi_seed_results.resolve()
     if args.energy_aware and energy_log_path.exists():

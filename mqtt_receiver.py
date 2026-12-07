@@ -1,5 +1,6 @@
 
 import json
+from datetime import datetime
 import paho.mqtt.client as mqtt
 from pathlib import Path
 from security.request_handler import handle_request
@@ -11,8 +12,9 @@ TOPIC = "iot/+/telemetry"
 EVENT_LOG = Path("mqtt_security_events.jsonl")
 TEMPORARY_BLOCKS = TemporaryDeviceBlocklist()
 
-
 def write_security_event(event):
+    event["time"] = datetime.now().isoformat()
+
     with EVENT_LOG.open("a", encoding="utf-8") as file:
         file.write(json.dumps(event) + "\n")
 
